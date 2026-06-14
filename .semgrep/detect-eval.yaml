@@ -1,0 +1,7 @@
+rules:
+  - id: python-eval
+    patterns:
+      - pattern: eval($X)
+    message: "Avoid using eval() as it can lead to code injection"
+    languages: [python]
+    severity: HIGH

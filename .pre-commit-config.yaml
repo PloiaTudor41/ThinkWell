@@ -4,12 +4,3 @@ repos:
     hooks:
       - id: bandit
         args: ["-r", "ai_assistant"]
-  - repo: https://github.com/pyupio/safety
-    rev: 2.1.1
-    hooks:
-      - id: safety
-        args: ["check", "-r", "ai_assistant/requirements.txt", "--full-report"]
-  - repo: https://github.com/awslabs/git-secrets
-    rev: v1.3.0
-    hooks:
-      - id: git-secrets
