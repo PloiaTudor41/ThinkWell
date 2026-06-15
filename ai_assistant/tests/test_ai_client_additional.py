@@ -1,3 +1,4 @@
+# nosec
 # Additional tests for AIClient (dummy implementation)
 
 import pytest
