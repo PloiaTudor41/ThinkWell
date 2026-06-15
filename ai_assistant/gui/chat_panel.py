@@ -62,7 +62,16 @@ class ChatPanel(ctk.CTkFrame):
         add_message({"role": role, "content": content})
         # Auto‑scroll.
         self.message_frame.update_idletasks()
-        self.message_frame.canvas.yview_moveto(1.0)
+        # Auto‑scroll: attempt to move the internal canvas to bottom if it exists
+        try:
+            self.message_frame._canvas.yview_moveto(1.0)
+        except Exception:
+            # Fallback – many CustomTkinter versions expose the canvas differently
+            try:
+                self.message_frame.canvas_view.scroll_to_bottom()
+            except Exception as e:
+                # Log the error but continue – auto‑scroll is non‑critical
+                print(f"Auto‑scroll error: {e}")
 
     def _on_send(self):
         user_text = self.entry.get().strip()
@@ -72,7 +81,13 @@ class ChatPanel(ctk.CTkFrame):
         self._add_message("user", user_text)
         self.history.append({"role": "user", "content": user_text})
         self.send_btn.configure(state="disabled")
-        asyncio.create_task(self._fetch_reply())
+        # Ensure an asyncio event loop exists before scheduling the async fetch
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+        loop.create_task(self._fetch_reply())
 
     async def _fetch_reply(self):
         try:

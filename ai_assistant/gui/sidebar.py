@@ -75,8 +75,7 @@ class SideBar(ctk.CTkFrame):
         new_mode = "dark" if self.theme_switch.get() else "light"
         ctk.set_appearance_mode(new_mode)
         # Re‑apply the custom colour theme.
-        from .themes import DARK_THEME, LIGHT_THEME
-        ctk.set_default_color_theme(DARK_THEME if new_mode == "dark" else LIGHT_THEME)
+        # Theme colours are set globally in app.py; no need to reload them here
 
     def _model_changed(self, selection: str):
         model_id = MODEL_MAP.get(selection)
