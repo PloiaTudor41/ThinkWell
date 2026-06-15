@@ -4,3 +4,4 @@ repos:
     hooks:
       - id: bandit
         args: ["-r", "ai_assistant"]
+        exclude: '^ai_assistant/tests/'
