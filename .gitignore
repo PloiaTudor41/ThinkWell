@@ -1,4 +1,6 @@
 
 
 #Ignore vscode AI rules
+__pycache__/
+*.pyc
 .github\instructions\codacy.instructions.md
