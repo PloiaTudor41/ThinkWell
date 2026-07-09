@@ -1,0 +1,3 @@
+# macOS optional dependencies for ThinkWell
+pyobjc
+darkdetect

@@ -10,7 +10,6 @@ a = Analysis(
     binaries=[],
     datas=[
         ('ai_assistant/gui/themes.py', 'ai_assistant/gui'),
-        ('ai_assistant/gui/*.png', 'ai_assistant/gui'),  # if any icons exist
     ],
     hiddenimports=['customtkinter', 'asyncio'],
     hookspath=[],

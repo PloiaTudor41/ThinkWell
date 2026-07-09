@@ -1,0 +1,20 @@
+<Window
+    x:Class="ThinkWell.WinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:Microsoft.UI.Xaml.Controls"
+    xmlns:local="using:ThinkWell.WinUI"
+    Title="ThinkWell" Width="1024" Height="720">
+
+    <ui:NavigationView x:Name="NavView" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed" >
+        <ui:NavigationView.MenuItems>
+            <ui:NavigationViewItem Content="Dashboard" Tag="Dashboard" Icon="Home" />
+            <ui:NavigationViewItem Content="Chat" Tag="Chat" Icon="Message" />
+            <ui:NavigationViewItem Content="Tasks" Tag="Tasks" Icon="Listing" />
+            <ui:NavigationViewItem Content="Pomodoro" Tag="Pomodoro" Icon="Timer" />
+            <ui:NavigationViewItem Content="Settings" Tag="Settings" Icon="Setting" />
+        </ui:NavigationView.MenuItems>
+        <Frame x:Name="ContentFrame" />
+    </ui:NavigationView>
+
+</Window>

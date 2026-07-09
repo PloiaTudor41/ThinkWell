@@ -1,0 +1,2 @@
+obj\Debug\net6.0-windows10.0.19041.0/Thinkwell.cs \
+obj\Debug\net6.0-windows10.0.19041.0/ThinkwellGrpc.cs: ../../ai_assistant/ui_bridge/thinkwell.proto

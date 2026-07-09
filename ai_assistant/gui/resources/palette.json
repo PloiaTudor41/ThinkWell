@@ -1,0 +1,23 @@
+{
+  "light_bg": "#F0F0F5",
+  "light_bg_bottom": "#D8D8DE",
+  "dark_bg": "#141416",
+  "dark_bg_bottom": "#060608",
+  "dark_surface": "#1A1A1D",
+  "dark_surface_bottom": "#121214",
+  "dark_surface_elevated": "#242428",
+  "dark_surface_elevated_bottom": "#1A1A1E",
+  "accent_light": "#4A48C9",
+  "accent_light_deep": "#3A38A8",
+  "accent_dark": "#5B59D6",
+  "accent_dark_deep": "#4543B8",
+  "primary_hover_dark": "#6E6CE8",
+  "secondary_light": "#9B49C8",
+  "secondary_dark": "#A855C7",
+  "highlight_light": "#2FBF5A",
+  "highlight_dark": "#28B84C",
+  "text_light": "#1D1D1F",
+  "lines_light": "#C8C8CE",
+  "lines_dark": "#3A3A3E",
+  "dark_progress_bg": "#2A2A2E"
+}

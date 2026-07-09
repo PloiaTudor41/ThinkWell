@@ -18,7 +18,32 @@ class PomodoroPanel(ctk.CTkFrame):
             on_tick=self._on_tick,
             on_phase_change=self._on_phase_change,
         )
-        # UI
+        # -----------------------------------------------------------------
+        # Interval settings (work / break minutes) – placed above the timer.
+        # -----------------------------------------------------------------
+        settings_frame = ctk.CTkFrame(self)
+        settings_frame.pack(fill="x", padx=5, pady=5)
+        self._work_var = ctk.IntVar(value=work_minutes)
+        self._break_var = ctk.IntVar(value=break_minutes)
+        ctk.CTkLabel(settings_frame, text="Work (min):").grid(row=0, column=0, padx=5, pady=2, sticky="e")
+        # Use simple entry fields instead of CTkSpinbox (not available in this CTk version).
+        work_entry = ctk.CTkEntry(
+            settings_frame,
+            width=60,
+            textvariable=self._work_var,
+        )
+        work_entry.grid(row=0, column=1, padx=5, pady=2)
+        ctk.CTkLabel(settings_frame, text="Break (min):").grid(row=1, column=0, padx=5, pady=2, sticky="e")
+        break_entry = ctk.CTkEntry(
+            settings_frame,
+            width=60,
+            textvariable=self._break_var,
+        )
+        break_entry.grid(row=1, column=1, padx=5, pady=2)
+        apply_btn = ctk.CTkButton(settings_frame, text="Apply", command=self._apply_intervals)
+        apply_btn.grid(row=2, column=0, columnspan=2, pady=4)
+
+        # UI – timer display and control buttons.
         self.time_label = ctk.CTkLabel(self, text=self._format_time(self.work_seconds), font=("Helvetica", 24))
         self.time_label.pack(pady=10)
         # Buttons container
@@ -32,7 +57,12 @@ class PomodoroPanel(ctk.CTkFrame):
         self.reset_btn.grid(row=0, column=2, padx=5)
         # Phase label
         self.phase_label = ctk.CTkLabel(self, text="Work", font=("Helvetica", 12))
+        # Attach finish callback to trigger a notification when timer ends.
+        self.timer.on_finish = self._timer_finished
         self.phase_label.pack(pady=5)
+
+        # -----------------------------------------------------------------
+
 
     def _format_time(self, secs: int) -> str:
         mins, sec = divmod(secs, 60)
@@ -70,3 +100,27 @@ class PomodoroPanel(ctk.CTkFrame):
         # reset display to initial work time
         self.time_label.configure(text=self._format_time(self.work_seconds))
         self.phase_label.configure(text="Work")
+
+    def _apply_intervals(self):
+        """Apply the work/break minutes selected in the UI.
+        Updates the underlying ``PomodoroTimer`` instance and refreshes the display
+        if the timer is currently idle.
+        """
+        self.work_seconds = self._work_var.get() * 60
+        self.break_seconds = self._break_var.get() * 60
+        # Update the timer service durations.
+        self.timer.work_duration = self.work_seconds
+        self.timer.break_duration = self.break_seconds
+        if not self.timer.is_running:
+            self.time_label.configure(text=self._format_time(self.work_seconds))
+            self.phase_label.configure(text="Work")
+
+    def _timer_finished(self):
+        """Callback invoked when the Pomodoro session ends.
+        Currently prints a notice; the UI could replace this with a push notification.
+        """
+        print("✅ Pomodoro session complete!")
+        # Future enhancement: integrate with PushNotification tool.
+        # Example (outside this class):
+        # from claude import tool
+        # tool("PushNotification", {"message": "Pomodoro finished", "status": "info"})

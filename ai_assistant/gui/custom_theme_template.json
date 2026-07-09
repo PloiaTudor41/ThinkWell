@@ -1,0 +1,21 @@
+{
+  "color": {
+    "theme": "{{mode}}",
+    "bg": "{{bg}}",
+    "fg": "{{fg}}",
+    "accent": "{{accent}}",
+    "button_bg": "{{accent}}",
+    "button_fg": "#FFFFFF",
+    "progress_bg": "{{progress_bg}}",
+    "progress_color": "{{secondary}}",
+    "border_color": "{{accent}}",
+    "hover_color": "{{accent}}",
+    "corner_radius": 12
+  },
+  "CTk": {"bg_color": ["{{bg}}", "{{bg}}"], "fg_color": ["{{fg}}", "{{fg}}"]},
+  "CTkButton": {"bg_color": ["{{accent}}", "{{accent}}"], "text_color": ["#FFFFFF", "#FFFFFF"], "border_color": ["{{accent}}", "{{accent}}"], "hover_color": ["{{accent}}", "{{accent}}"]},
+  "CTkLabel": {"text_color": ["{{fg}}", "{{fg}}"]},
+  "CTkEntry": {"fg_color": ["{{bg}}", "{{bg}}"], "border_color": ["{{accent}}", "{{accent}}"]},
+  "CTkSlider": {"fg_color": ["{{accent}}", "{{accent}}"], "progress_color": ["{{secondary}}", "{{secondary}}"]},
+  "CTkFrame": {"bg_color": ["{{bg}}", "{{bg}}"]}
+}

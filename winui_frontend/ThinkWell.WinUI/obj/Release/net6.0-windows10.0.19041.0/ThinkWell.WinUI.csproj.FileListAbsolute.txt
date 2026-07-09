@@ -1,0 +1,1 @@
+C:\Users\Ploia Tudor\OneDrive\Desktop\Proiecte\ThinkWell\winui_frontend\ThinkWell.WinUI\obj\Release\net6.0-windows10.0.19041.0\ThinkWell.WinUI.csproj.AssemblyReference.cache

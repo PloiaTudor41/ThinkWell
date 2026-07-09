@@ -1,0 +1,127 @@
+{
+  "color": {
+    "theme": "light",
+    "bg": "#f44336",
+    "fg": "#000000",
+    "accent": "#2196f3",
+    "button_bg": "#2196f3",
+    "button_fg": "#FFFFFF",
+    "progress_bg": "#D0D0D0",
+    "progress_color": "#ffc107",
+    "border_color": "#2196f3",
+    "hover_color": "#2196f3",
+    "corner_radius": 12
+  },
+  "CTk": {
+    "bg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ]
+  },
+  "CTkButton": {
+    "bg_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "fg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "text_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "border_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "hover_color": [
+      "#2196f3",
+      "#2196f3"
+    ]
+  },
+  "CTkLabel": {
+    "text_color": [
+      "#000000",
+      "#000000"
+    ]
+  },
+  "CTkEntry": {
+    "fg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "border_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "text_color": [
+      "#000000",
+      "#000000"
+    ],
+    "placeholder_text_color": [
+      "#808080",
+      "#808080"
+    ]
+  },
+  "CTkSlider": {
+    "fg_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "progress_color": [
+      "#ffc107",
+      "#ffc107"
+    ]
+  },
+  "CTkFrame": {
+    "bg_color": [
+      "#f44336",
+      "#f44336"
+    ]
+  },
+  "CTkCheckBox": {
+    "bg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "text_color": [
+      "#000000",
+      "#000000"
+    ],
+    "border_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "checkmark_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ]
+  },
+  "CTkOptionMenu": {
+    "bg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "fg_color": [
+      "#f44336",
+      "#f44336"
+    ],
+    "hover_color": [
+      "#2196f3",
+      "#2196f3"
+    ],
+    "text_color": [
+      "#000000",
+      "#000000"
+    ],
+    "button_color": [
+      "#2196f3",
+      "#2196f3"
+    ]
+  }
+}

@@ -16,28 +16,19 @@ from .sidebar import SideBar
 from .chat_panel import ChatPanel
 
 
-class MainWindow:
+from .view.main_view import MainView
+
+# Backward compatibility: expose the original name.
+
+class MainWindow(MainView):
+    """Deprecated alias for ``MainView``. Maintained for existing imports.
+    New code should import ``MainView`` from ``gui.view``.
+    """
     """Container that assembles the sidebar and chat panel.
 
     `parent` is the root `CTk` window created in `app.py`.
     """
 
     def __init__(self, parent: ctk.CTk):
-        # Set a consistent background colour from the theme.
-
-        # Use a top‑level frame to hold the two main sections.
-        self.container = ctk.CTkFrame(parent, corner_radius=12)
-        self.container.pack(fill="both", expand=True, padx=12, pady=12)
-
-        # Left sidebar – fixed width, contains settings and navigation.
-        self.sidebar = SideBar(self.container, width=200)
-        self.sidebar.pack(side="left", fill="y", padx=(0, 8), pady=4)
-
-        # Right chat area – expands to fill remaining space.
-        self.chat = ChatPanel(self.container)
-        self.chat.pack(side="right", fill="both", expand=True, padx=(8, 0), pady=4)
-
-        # Optionally, connect the sidebar controls to the chat panel (e.g., model
-        # selector, theme toggle). The sidebar will expose callbacks that the
-        # ChatPanel can subscribe to.
-        self.sidebar.register_chat_panel(self.chat)
+        # Initialise via MainView which now builds the DashboardView.
+        super().__init__(parent)

@@ -1,6 +1,83 @@
+# ------------------------------------------------------------
+# General OS / editor artefacts
+# ------------------------------------------------------------
+# macOS
+.DS_Store
+# Windows
+Thumbs.db
+# VS Code
+.vscode/
+# PyCharm / IntelliJ
+.idea/
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
 
-
-#Ignore vscode AI rules
+# ------------------------------------------------------------
+# Python / virtual‑env artefacts
+# ------------------------------------------------------------
 __pycache__/
-*.pyc
-.github\instructions\codacy.instructions.md
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+*.dist-info/
+*.whl
+*.log
+.env
+.env.*
+# Virtual‑env directories (if any)
+venv/
+.venv/
+env/
+
+# ------------------------------------------------------------
+# Build / distribution artefacts
+# ------------------------------------------------------------
+build/
+*.egg-info/
+*.dist-info/
+dist/
+# PyInstaller / cx_Freeze
+*.spec
+# Cython generated files
+*.c
+*.so
+
+# ------------------------------------------------------------
+# Test / coverage artefacts
+# ------------------------------------------------------------
+htmlcov/
+.coverage
+.coverage.*
+.coverage_html/
+nosetests.xml
+pytest_cache/
+.cache/
+*.cover
+
+# ------------------------------------------------------------
+# Documentation artefacts
+# ------------------------------------------------------------
+*.pdf
+*.docx
+*.md~
+# Sphinx build directory
+_doc/
+
+# ------------------------------------------------------------
+# Miscellaneous generated files that should not be versioned
+# ------------------------------------------------------------
+*.class
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# ------------------------------------------------------------
+# Files that belong to the ThinkWell app but are user‑specific
+# ------------------------------------------------------------
+settings_local.json
+
+# End of .gitignore

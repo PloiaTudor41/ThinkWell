@@ -91,8 +91,8 @@ class SettingsService:
         self.set("theme", theme)
 
     def get_ai_model(self) -> str:
-        from config import ANTHROPIC_MODEL
-        return self.get("ai_model", ANTHROPIC_MODEL)
+        from config import GEMINI_MODEL
+        return self.get("ai_model", GEMINI_MODEL)
 
     def set_ai_model(self, model: str) -> None:
         self.set("ai_model", model)

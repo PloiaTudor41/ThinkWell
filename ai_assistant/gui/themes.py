@@ -1,44 +1,63 @@
-"""Apple‑inspired theme definitions for the CustomTkinter UI.
+"""Theme colour definitions for the CustomTkinter UI.
 
-The original project used a very minimal placeholder. This file now provides
-two ready‑to‑use palettes – a light, macOS‑style theme and a dark variant
-that mimics the macOS Dark Appearance.  The colors are chosen to be high
-contrast while keeping the soft, rounded aesthetic.
+Deeper neutrals and indigo accents with explicit gradient stop colours for
+backgrounds, cards, and buttons.
 """
 
-# Primary colour palette – macOS system blue
-MACOS_BLUE = "#0A84FF"
-MACOS_BLUE_DARK = "#0A84FF"
+# ---------------------------------------------------------------------------
+# Light mode
+# ---------------------------------------------------------------------------
+LIGHT_BG_TOP = "#F0F0F5"
+LIGHT_BG_BOTTOM = "#D8D8DE"
+LIGHT_BG = LIGHT_BG_TOP
+LIGHT_SURFACE = "#FAFAFE"
+LIGHT_SURFACE_BOTTOM = "#ECECF2"
+LIGHT_TEXT = "#1D1D1F"
+LIGHT_TEXT_MUTED = "#7C7C80"
+LIGHT_PRIMARY = "#4A48C9"
+LIGHT_PRIMARY_DEEP = "#3A38A8"
+LIGHT_PRIMARY_HOVER = "#5553D6"
+LIGHT_SECONDARY = "#9B49C8"
+LIGHT_ACCENT = "#2FBF5A"
+LIGHT_LINES = "#C8C8CE"
 
-# Backgrounds
-LIGHT_BG = "#F2F2F2"  # subtle off‑white, close to macOS window background
-DARK_BG = "#1C1C1E"   # macOS Dark Appearance base color
+# ---------------------------------------------------------------------------
+# Dark mode
+# ---------------------------------------------------------------------------
+DARK_BG_TOP = "#141416"
+DARK_BG_BOTTOM = "#060608"
+DARK_BG = DARK_BG_TOP
+DARK_SURFACE = "#1A1A1D"
+DARK_SURFACE_BOTTOM = "#121214"
+DARK_SURFACE_ELEVATED = "#242428"
+DARK_SURFACE_ELEVATED_BOTTOM = "#1A1A1E"
+DARK_TEXT = "#F5F5F7"
+DARK_TEXT_MUTED = "#8E8E93"
+DARK_PRIMARY = "#5B59D6"
+DARK_PRIMARY_DEEP = "#4543B8"
+DARK_PRIMARY_HOVER = "#6E6CE8"
+DARK_SECONDARY = "#A855C7"
+DARK_ACCENT = "#28B84C"
+DARK_LINES = "#3A3A3E"
+DARK_PROGRESS_BG = "#2A2A2E"
 
-# Text colours
-LIGHT_TEXT = "#000000"
-DARK_TEXT = "#FFFFFF"
-
-# Accent colours (used for buttons, selections, etc.)
-ACCENT_LIGHT = MACOS_BLUE
-ACCENT_DARK = MACOS_BLUE_DARK
-
-# Rounded corner radius – CustomTkinter uses integer pixel values
-CORNER_RADIUS = 12
-
-# Helper dictionaries that CustomTkinter expects when configuring appearance.
-# These can be applied via `customtkinter.set_appearance_mode` and
-# `customtkinter.set_default_color_theme`.
+CORNER_RADIUS = 10
+BUTTON_CORNER_RADIUS = 8
 
 LIGHT_THEME = {
     "color": {
         "theme": "light",
         "bg": LIGHT_BG,
         "fg": LIGHT_TEXT,
-        "accent": ACCENT_LIGHT,
-        "button_bg": ACCENT_LIGHT,
+        "accent": LIGHT_PRIMARY,
+        "secondary": LIGHT_SECONDARY,
+        "highlight": LIGHT_ACCENT,
+        "button_bg": LIGHT_PRIMARY,
         "button_fg": "#FFFFFF",
-        "progress_bg": "#E5E5E5",
-        "border_color": "#D1D1D6",
+        "progress_bg": LIGHT_LINES,
+        "progress_color": LIGHT_ACCENT,
+        "border_color": LIGHT_LINES,
+        "hover_color": LIGHT_PRIMARY_HOVER,
         "corner_radius": CORNER_RADIUS,
     }
 }
@@ -48,14 +67,52 @@ DARK_THEME = {
         "theme": "dark",
         "bg": DARK_BG,
         "fg": DARK_TEXT,
-        "accent": ACCENT_DARK,
-        "button_bg": ACCENT_DARK,
+        "accent": DARK_PRIMARY,
+        "secondary": DARK_SECONDARY,
+        "highlight": DARK_ACCENT,
+        "button_bg": DARK_PRIMARY,
         "button_fg": "#FFFFFF",
-        "progress_bg": "#3A3A3C",
-        "border_color": "#3A3A3C",
+        "secondary_accent": DARK_ACCENT,
+        "progress_bg": DARK_PROGRESS_BG,
+        "progress_color": DARK_ACCENT,
+        "border_color": DARK_LINES,
+        "hover_color": DARK_PRIMARY_HOVER,
         "corner_radius": CORNER_RADIUS,
     }
 }
 
-# Export the themes for the rest of the application to import.
-__all__ = ["LIGHT_THEME", "DARK_THEME"]
+__all__ = [
+    "LIGHT_THEME",
+    "DARK_THEME",
+    "LIGHT_BG",
+    "LIGHT_BG_TOP",
+    "LIGHT_BG_BOTTOM",
+    "LIGHT_SURFACE",
+    "LIGHT_SURFACE_BOTTOM",
+    "LIGHT_TEXT",
+    "LIGHT_TEXT_MUTED",
+    "LIGHT_PRIMARY",
+    "LIGHT_PRIMARY_DEEP",
+    "LIGHT_PRIMARY_HOVER",
+    "LIGHT_SECONDARY",
+    "LIGHT_ACCENT",
+    "LIGHT_LINES",
+    "DARK_BG",
+    "DARK_BG_TOP",
+    "DARK_BG_BOTTOM",
+    "DARK_SURFACE",
+    "DARK_SURFACE_BOTTOM",
+    "DARK_SURFACE_ELEVATED",
+    "DARK_SURFACE_ELEVATED_BOTTOM",
+    "DARK_TEXT",
+    "DARK_TEXT_MUTED",
+    "DARK_PRIMARY",
+    "DARK_PRIMARY_DEEP",
+    "DARK_PRIMARY_HOVER",
+    "DARK_SECONDARY",
+    "DARK_ACCENT",
+    "DARK_LINES",
+    "DARK_PROGRESS_BG",
+    "CORNER_RADIUS",
+    "BUTTON_CORNER_RADIUS",
+]

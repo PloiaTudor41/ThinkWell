@@ -1,0 +1,13 @@
+* [33m1b2c6d4[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m)[m Add placeholder tests for PDF summarizer and notes manager
+* [33mc8e8ffb[m Add # nosec to test files to silence Bandit asserts
+* [33m301d8ad[m Add draft release notes for v1.0.1
+* [33ma5c1e38[m[33m ([m[1;33mtag: [m[1;33mv1.0.1[m[33m)[m Add placeholder unit tests for memory manager and pomodoro timer
+* [33mb9a98ba[m[33m ([m[1;33mtag: [m[1;33mv1.0.0[m[33m)[m Add comprehensive README
+* [33m48b8318[m Add PyInstaller spec for packaging
+* [33md800e96[m Add placeholder integration test for ChatPanel UI
+* [33meb22dd0[m Exclude test directory from Bandit via pre-commit exclude
+* [33maf57b50[m Simplify theme toggle; ignore __pycache__ and .pyc
+* [33m7e3392e[m Improve auto-scroll error handling to satisfy Bandit
+* [33md405106[m Update CI workflow with custom Semgrep rule and fix pre-commit config
+* [33ma2dd9d4[m Add security CI workflow, pre-commit config, SECURITY.md, Makefile target, and security checklist
+* [33m2c62a2d[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m Initial commit – add code base

@@ -1,0 +1,8 @@
+<UserControl
+    x:Class="ThinkWell.WinUI.Views.PomodoroPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <TextBlock Text="Pomodoro (placeholder)" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="24" />
+    </Grid>
+</UserControl>

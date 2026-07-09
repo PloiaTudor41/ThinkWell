@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package thinkwell;
+
+// Basic messages used across the UI
+message Empty {}
+
+// ---------- Chat ----------
+message ChatMessage {
+  string role = 1;      // "user" or "assistant"
+  string content = 2;
+  int64 timestamp = 3;   // unix epoch ms
+}
+
+message SendMessageRequest {
+  string content = 1;   // user typed text
+}
+
+message SendMessageResponse {
+  repeated ChatMessage history = 1; // full chat after sending the message
+}
+
+message GetChatHistoryRequest {}
+message GetChatHistoryResponse {
+  repeated ChatMessage history = 1;
+}
+
+// ---------- Tasks ----------
+message Task {
+  string id = 1;
+  string subject = 2;
+  string description = 3;
+  string status = 4; // pending, in_progress, completed
+}
+
+message GetTaskListRequest {}
+message GetTaskListResponse {
+  repeated Task tasks = 1;
+}
+
+message UpdateTaskRequest {
+  Task task = 1;
+}
+message UpdateTaskResponse { Empty empty = 1; }
+
+// ---------- Settings ----------
+message Setting {
+  string key = 1;
+  string value = 2;
+}
+
+message GetSettingRequest { string key = 1; }
+message GetSettingResponse { string value = 1; }
+
+message SetSettingRequest { Setting setting = 1; }
+message SetSettingResponse { Empty empty = 1; }
+
+// ---------- Pomodoro ----------
+message PomodoroState {
+  bool running = 1;
+  int32 minutes_remaining = 2;
+}
+
+message StartPomodoroRequest { int32 duration_minutes = 1; }
+message StartPomodoroResponse { PomodoroState state = 1; }
+
+message GetPomodoroStateRequest {}
+message GetPomodoroStateResponse { PomodoroState state = 1; }
+
+// ---------- Service definition ----------
+service ThinkWellUI {
+  // Chat
+  rpc SendMessage (SendMessageRequest) returns (SendMessageResponse);
+  rpc GetChatHistory (GetChatHistoryRequest) returns (GetChatHistoryResponse);
+
+  // Tasks
+  rpc GetTaskList (GetTaskListRequest) returns (GetTaskListResponse);
+  rpc UpdateTask (UpdateTaskRequest) returns (UpdateTaskResponse);
+
+  // Settings
+  rpc GetSetting (GetSettingRequest) returns (GetSettingResponse);
+  rpc SetSetting (SetSettingRequest) returns (SetSettingResponse);
+
+  // Pomodoro
+  rpc StartPomodoro (StartPomodoroRequest) returns (StartPomodoroResponse);
+  rpc GetPomodoroState (GetPomodoroStateRequest) returns (GetPomodoroStateResponse);
+}
