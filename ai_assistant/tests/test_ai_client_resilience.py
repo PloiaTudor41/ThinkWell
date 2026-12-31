@@ -138,3 +138,88 @@ def test_dummy_provider_unchanged(monkeypatch):
     client = AIClient()
     assert client.provider == "dummy"
     assert client.chat_sync([{"role": "user", "content": "hi"}]) == "[Dummy AI response]"
+
+
+# ----------------------------------------------------------------------
+# Streaming (stream_chat_sync)
+# ----------------------------------------------------------------------
+
+def test_stream_emits_accumulated_chunks(gemini_client, monkeypatch):
+    def fake_stream(messages, system_instruction):
+        yield "Hello"
+        yield " world"
+        yield "!"
+
+    monkeypatch.setattr(gemini_client, "_iter_stream", fake_stream)
+
+    seen = []
+    result = gemini_client.stream_chat_sync(
+        [{"role": "user", "content": "hi"}], on_chunk=seen.append
+    )
+    assert result == "Hello world!"
+    # on_chunk receives the accumulated text each time.
+    assert seen == ["Hello", "Hello world", "Hello world!"]
+
+
+def test_stream_falls_back_to_retry_on_early_failure(gemini_client, monkeypatch):
+    def broken_stream(messages, system_instruction):
+        raise RuntimeError("503 UNAVAILABLE high demand")
+        yield  # pragma: no cover – makes this a generator function
+
+    monkeypatch.setattr(gemini_client, "_iter_stream", broken_stream)
+    monkeypatch.setattr(
+        gemini_client, "_generate_sync", lambda payload, si: "recovered via retry"
+    )
+    monkeypatch.setattr(ai_client_mod.time, "sleep", lambda _s: None)
+
+    seen = []
+    result = gemini_client.stream_chat_sync(
+        [{"role": "user", "content": "hi"}], on_chunk=seen.append
+    )
+    assert result == "recovered via retry"
+    assert seen == ["recovered via retry"]
+
+
+def test_stream_mid_failure_keeps_partial(gemini_client, monkeypatch):
+    def half_stream(messages, system_instruction):
+        yield "partial answer"
+        raise RuntimeError("500 INTERNAL error")
+
+    monkeypatch.setattr(gemini_client, "_iter_stream", half_stream)
+
+    result = gemini_client.stream_chat_sync([{"role": "user", "content": "hi"}])
+    assert result.startswith("partial answer")
+    assert "[Gemini Error:" in result
+    # Mid-stream results must not be cached.
+    assert len(gemini_client._response_cache) == 0
+
+
+def test_stream_result_is_cached(gemini_client, monkeypatch):
+    calls = {"n": 0}
+
+    def counting_stream(messages, system_instruction):
+        calls["n"] += 1
+        yield "cached reply"
+
+    monkeypatch.setattr(gemini_client, "_iter_stream", counting_stream)
+
+    msgs = [{"role": "user", "content": "hi"}]
+    first = gemini_client.stream_chat_sync(msgs)
+    second = gemini_client.stream_chat_sync(msgs)
+    assert first == second == "cached reply"
+    assert calls["n"] == 1  # second call served from cache
+
+
+def test_stream_dummy_provider(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    client = AIClient()
+    seen = []
+    result = client.stream_chat_sync(
+        [{"role": "user", "content": "hi"}], on_chunk=seen.append
+    )
+    assert result == "[Dummy AI response]"
+    assert seen == ["[Dummy AI response]"]
+
+
+def test_stream_empty_messages(gemini_client):
+    assert gemini_client.stream_chat_sync([]) == ""

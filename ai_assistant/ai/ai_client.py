@@ -256,13 +256,20 @@ class AIClient:
         text = getattr(response, "text", None)
         return text if text else str(response)
 
-    def _generate_with_retry(self, contents, system_instruction: str | None) -> str:
-        """Call Gemini, retrying transient failures with backoff + jitter."""
+    def _generate_with_retry(self, messages, system_instruction: str | None) -> str:
+        """Call Gemini, retrying transient failures with backoff + jitter.
+
+        ``messages`` is the raw chat history; the SDK-specific payload
+        (structured Content objects vs. a flattened prompt) is built here.
+        """
+        payload = (
+            self._build_contents(messages) if self._sdk == "genai" else messages
+        )
         attempts = self._max_retries + 1
         last_exc: Exception | None = None
         for attempt in range(1, attempts + 1):
             try:
-                return self._generate_sync(contents, system_instruction)
+                return self._generate_sync(payload, system_instruction)
             except Exception as exc:  # noqa: BLE001 – classified below
                 last_exc = exc
                 if attempt >= attempts or not self._is_retryable(exc):
@@ -309,9 +316,8 @@ class AIClient:
 
         if self.provider == "gemini" and self._sdk:
             try:
-                contents = self._build_contents(messages)
                 result = await asyncio.to_thread(
-                    self._generate_with_retry, contents, system_instruction
+                    self._generate_with_retry, messages, system_instruction
                 )
             except Exception as exc:
                 logger.error("Gemini request failed after retries: %s", exc)
@@ -323,6 +329,112 @@ class AIClient:
 
         if not self._is_error_reply(result):
             self._cache_put(cache_key, result)
+        return result
+
+    def _iter_stream(self, messages, system_instruction: str | None):
+        """Yield text chunks from Gemini (blocking generator)."""
+        if self._sdk == "genai":
+            from google.genai import types  # type: ignore
+
+            contents = self._build_contents(messages)
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                max_output_tokens=self._max_output_tokens,
+            )
+            stream = self._client.models.generate_content_stream(
+                model=self.model,
+                contents=contents,
+                config=config,
+            )
+            for chunk in stream:
+                text = getattr(chunk, "text", None)
+                if text:
+                    yield text
+        else:  # legacy google-generativeai
+            genai = self._client
+            model_kwargs = {}
+            if system_instruction:
+                model_kwargs["system_instruction"] = system_instruction
+            gemini_model = genai.GenerativeModel(self.model, **model_kwargs)
+            for chunk in gemini_model.generate_content(
+                self._flatten_prompt(messages), stream=True
+            ):
+                text = getattr(chunk, "text", None)
+                if text:
+                    yield text
+
+    def stream_chat_sync(
+        self,
+        messages,
+        on_chunk=None,
+        system_instruction: str | None = None,
+    ) -> str:
+        """Stream a reply chunk-by-chunk; return the full text.
+
+        ``on_chunk`` is called with the *accumulated* text so far after every
+        received chunk – ideal for live UI updates. Resilience rules:
+
+        - If the request fails **before the first chunk**, the call falls back
+          to the retrying non-streaming path (so transient 429/503s recover).
+        - If it fails **mid-stream**, the partial text is kept and an error
+          note is appended; the result is not cached.
+        """
+        if not messages:
+            return ""
+        cache_key = json.dumps(
+            {"model": self.model, "messages": messages, "system": system_instruction},
+            sort_keys=True,
+            default=str,
+        )
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            if on_chunk:
+                on_chunk(cached)
+            return cached
+
+        if self.provider == "gemini" and self._sdk:
+            parts: list[str] = []
+
+            def _emit(text: str) -> None:
+                if on_chunk:
+                    on_chunk(text)
+
+            try:
+                for text in self._iter_stream(messages, system_instruction):
+                    parts.append(text)
+                    _emit("".join(parts))
+
+                if not parts:
+                    raise RuntimeError("Gemini returned an empty stream")
+                result = "".join(parts)
+                self._cache_put(cache_key, result)
+                return result
+            except Exception as exc:
+                if parts:
+                    # Mid-stream failure – keep what we have, don't cache.
+                    logger.error("Gemini stream failed mid-stream: %s", exc)
+                    return (
+                        "".join(parts)
+                        + f"\n\n[Gemini Error: {self._friendly_error(exc, self.model)}]"
+                    )
+                # Nothing received yet – retry via the resilient non-stream path.
+                logger.warning("Gemini stream failed before first chunk: %s", exc)
+                try:
+                    result = self._generate_with_retry(messages, system_instruction)
+                except Exception as exc2:
+                    logger.error("Gemini request failed after retries: %s", exc2)
+                    return f"[Gemini Error: {self._friendly_error(exc2, self.model)}]"
+                if not self._is_error_reply(result):
+                    self._cache_put(cache_key, result)
+                _emit(result)
+                return result
+
+        # Dummy path – simulate a short delay, then emit the placeholder.
+        time.sleep(0.05)
+        result = "[Dummy AI response]"
+        if on_chunk:
+            on_chunk(result)
+        self._cache_put(cache_key, result)
         return result
 
     def chat_sync(self, messages):

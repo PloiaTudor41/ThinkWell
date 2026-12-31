@@ -218,8 +218,13 @@ class ChatPanel(ctk.CTkFrame):
             except Exception:
                 continue
 
-    def _add_message(self, role: str, content: str):
-        """Add a bubble to the UI and update telemetry."""
+    def _create_bubble(self, role: str, content: str):
+        """Create an empty chat bubble and return ``(row, label)``.
+
+        The label can be updated later (e.g. while streaming a reply) without
+        touching any other bookkeeping – use :meth:`_add_message` for
+        messages that should also be persisted and counted.
+        """
         is_user = role == "user"
         side = "right" if is_user else "left"
         bubble_fg = [LIGHT_PRIMARY, DARK_PRIMARY] if is_user else [
@@ -232,7 +237,7 @@ class ChatPanel(ctk.CTkFrame):
         row._search_text = content
         row.pack(fill="x", pady=5, padx=12)
         bubble = ctk.CTkFrame(row, corner_radius=16, fg_color=bubble_fg)
-        ctk.CTkLabel(
+        label = ctk.CTkLabel(
             bubble,
             text=content,
             wraplength=560,
@@ -240,10 +245,28 @@ class ChatPanel(ctk.CTkFrame):
             text_color=bubble_text,
             justify="left",
             anchor="w",
-        ).pack(padx=14, pady=10)
+        )
+        label.pack(padx=14, pady=10)
         bubble.pack(side=side)
         if hasattr(self.message_frame, "_children"):
             self.message_frame._children.append(row)
+        return row, label
+
+    def _scroll_to_bottom(self):
+        """Scroll the message frame to the newest message, if possible."""
+        if hasattr(self.message_frame, "update_idletasks"):
+            self.message_frame.update_idletasks()
+        try:
+            if hasattr(self.message_frame, "_canvas"):
+                self.message_frame._canvas.yview_moveto(1.0)
+            elif hasattr(self.message_frame, "canvas_view"):
+                self.message_frame.canvas_view.scroll_to_bottom()
+        except Exception:
+            pass
+
+    def _add_message(self, role: str, content: str):
+        """Add a bubble to the UI, persist it and update telemetry."""
+        row, label = self._create_bubble(role, content)
         add_message({"role": role, "content": content})
         self._msg_count += 1
         self._char_count += len(content)
@@ -254,15 +277,7 @@ class ChatPanel(ctk.CTkFrame):
         if role == "assistant":
             self._maybe_play_tts(content)
         # Auto‑scroll.
-        if hasattr(self.message_frame, "update_idletasks"):
-            self.message_frame.update_idletasks()
-        try:
-            if hasattr(self.message_frame, "_canvas"):
-                self.message_frame._canvas.yview_moveto(1.0)
-            elif hasattr(self.message_frame, "canvas_view"):
-                self.message_frame.canvas_view.scroll_to_bottom()
-        except Exception:
-            pass
+        self._scroll_to_bottom()
 
     def _handle_reply(self, reply: str):
         """Process the assistant reply received from the background thread.
@@ -306,17 +321,62 @@ class ChatPanel(ctk.CTkFrame):
         history_snapshot = copy.deepcopy(self.history)
         sys_inst = system_instruction
 
+        # Create the (initially empty) assistant bubble on the main thread;
+        # the background worker streams text into its label as it arrives.
+        row, reply_label = self._create_bubble("assistant", "…")
+
         def _worker():
+            last_ui = 0.0
+
+            def on_chunk(full_text: str):
+                # Throttle UI updates to ~20 fps so fast streams don't flood
+                # the Tk event queue; the final text is set in _finalize_reply.
+                nonlocal last_ui
+                now = time.time()
+                if now - last_ui < 0.05:
+                    return
+                last_ui = now
+                self.after(0, lambda: self._update_stream(reply_label, full_text))
+
             try:
-                reply = asyncio.run(
-                    self.ai_client.chat(history_snapshot, system_instruction=sys_inst)
+                reply = self.ai_client.stream_chat_sync(
+                    history_snapshot, on_chunk, system_instruction=sys_inst
                 )
             except Exception as exc:
                 reply = f"[Error: {exc}]"
                 self._error_count += 1
-            self.after(0, lambda: self._handle_reply(reply))
+            self.after(0, lambda: self._finalize_reply(reply, row, reply_label))
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _update_stream(self, label, text: str):
+        """Live-update the streaming bubble and keep the view scrolled down."""
+        try:
+            label.configure(text=text)
+            self._scroll_to_bottom()
+        except Exception:
+            pass  # bubble may already be destroyed
+
+    def _finalize_reply(self, reply: str, row, label):
+        """Finish a streamed reply: set final text, history, telemetry, TTS."""
+        start = getattr(self, "_last_query_start", time.time())
+        self._response_times.append(time.time() - start)
+        try:
+            label.configure(text=reply)
+            row._search_text = reply
+        except Exception:
+            pass
+        add_message({"role": "assistant", "content": reply})
+        self.history.append({"role": "assistant", "content": reply})
+        self._msg_count += 1
+        self._char_count += len(reply)
+        self.send_btn.configure(state="normal")
+        if reply.startswith("[Gemini Error:") or reply.startswith("[Error:"):
+            print("AI error:", reply)
+        self._update_sidebar_telemetry()
+        record_telemetry(self._msg_count, self._char_count)
+        self._maybe_play_tts(reply)
+        self._scroll_to_bottom()
 
     def _on_send(self):
         user_text = self.entry.get()
