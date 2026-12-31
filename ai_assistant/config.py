@@ -4,8 +4,8 @@ class Config:
     # AI Settings
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
     ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
-    # UI Settingspython -m ai_assistant.gui.app
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    # UI Settings
     THEME = "dark"
     COLOR_THEME = "blue"
     # Database Settings

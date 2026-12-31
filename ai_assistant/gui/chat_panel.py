@@ -1,7 +1,9 @@
-"""Deprecated wrapper for Backward compatibility.
+"""ChatPanel UI component.
 
-The original ``ChatPanel`` class now resides in ``gui.view.chat_panel``.
-This thin wrapper re‑exports the class so legacy imports keep working.
+The implementation lives in ``gui.view.chat_panel``. This module re-exports it so
+legacy imports stay in sync with the panel used by the dashboard.
 """
 
-from ..view.chat_panel import ChatPanel  # noqa: F401
+from .view.chat_panel import ChatPanel
+
+__all__ = ["ChatPanel"]

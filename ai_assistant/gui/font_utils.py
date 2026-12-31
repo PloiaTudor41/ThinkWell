@@ -37,6 +37,6 @@ def get_system_font(size: int = 12) -> tuple:
         sys_font = NSFont.systemFontOfSize_(size)
         return (sys_font.fontName(), size)
     elif sys.platform == "win32":
-        return ("Segoe UI", size)
+        return  ("Segoe UI", size)
     else:
         return ("Arial", size)

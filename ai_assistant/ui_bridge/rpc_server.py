@@ -14,7 +14,18 @@ from . import thinkwell_pb2_grpc
 from ai_assistant.features.task_manager import TaskManager
 from ai_assistant.features.reminder_system import reminder_manager as reminder_system
 from ai_assistant.services.settings_service import SettingsService
-try:\n    from ai_assistant.pomodoro.timer_service import PomodoroTimer\nexcept ImportError:\n    class PomodoroTimer:\n        def __init__(self):\n            pass\n        def start(self, duration_minutes):\n            pass\n        def is_running(self):\n            return False\n        def minutes_remaining(self):\n            return 0
+try:
+    from ai_assistant.pomodoro.timer_service import PomodoroTimer
+except ImportError:
+    class PomodoroTimer:
+        def __init__(self):
+            pass
+        def start(self, duration_minutes):
+            pass
+        def is_running(self):
+            return False
+        def minutes_remaining(self):
+            return 0
 from ai_assistant.ai.ai_client import AIClient
 
 logger = logging.getLogger(__name__)

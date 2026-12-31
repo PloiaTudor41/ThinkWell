@@ -15,6 +15,7 @@ from .themes import (
     CORNER_RADIUS,
     DARK_ACCENT,
     DARK_BG,
+    DARK_BG_BOTTOM,
     DARK_LINES,
     DARK_PRIMARY,
     DARK_PRIMARY_DEEP,
@@ -22,12 +23,14 @@ from .themes import (
     DARK_PROGRESS_BG,
     DARK_SECONDARY,
     DARK_SURFACE,
+    DARK_SURFACE_BOTTOM,
     DARK_SURFACE_ELEVATED,
     DARK_SURFACE_ELEVATED_BOTTOM,
     DARK_TEXT,
     DARK_TEXT_MUTED,
     LIGHT_ACCENT,
     LIGHT_BG,
+    LIGHT_BG_BOTTOM,
     LIGHT_LINES,
     LIGHT_PRIMARY,
     LIGHT_PRIMARY_DEEP,
@@ -91,14 +94,18 @@ def _build_unified_theme(palette=None) -> dict:
     palette = palette or _load_palette()
 
     l_bg = palette.get("light_bg", LIGHT_BG)
+    l_bg_bottom = palette.get("light_bg_bottom", LIGHT_BG_BOTTOM)
     l_primary = palette.get("accent_light", LIGHT_PRIMARY)
     l_primary_deep = palette.get("accent_light_deep", LIGHT_PRIMARY_DEEP)
     l_secondary = palette.get("secondary_light", LIGHT_SECONDARY)
     l_highlight = palette.get("highlight_light", palette.get("secondary_accent", LIGHT_ACCENT))
     l_text = palette.get("text_light", LIGHT_TEXT)
     l_lines = palette.get("lines_light", LIGHT_LINES)
+    l_surface = palette.get("light_surface", LIGHT_SURFACE)
+    l_surface_bottom = palette.get("light_surface_bottom", LIGHT_SURFACE_BOTTOM)
 
     d_bg = palette.get("dark_bg", DARK_BG)
+    d_bg_bottom = palette.get("dark_bg_bottom", DARK_BG_BOTTOM)
     d_primary = palette.get("accent_dark", DARK_PRIMARY)
     d_primary_deep = palette.get("accent_dark_deep", DARK_PRIMARY_DEEP)
     d_secondary = palette.get("secondary_dark", DARK_SECONDARY)
@@ -107,6 +114,7 @@ def _build_unified_theme(palette=None) -> dict:
     d_text = DARK_TEXT
     d_lines = palette.get("lines_dark", DARK_LINES)
     d_surface = palette.get("dark_surface", DARK_SURFACE)
+    d_surface_bottom = palette.get("dark_surface_bottom", DARK_SURFACE_BOTTOM)
     d_elevated = palette.get("dark_surface_elevated", DARK_SURFACE_ELEVATED)
     d_elevated_bottom = palette.get(
         "dark_surface_elevated_bottom", DARK_SURFACE_ELEVATED_BOTTOM
@@ -123,7 +131,7 @@ def _build_unified_theme(palette=None) -> dict:
         "CTkFrame": {
             "corner_radius": r,
             "border_width": 0,
-            "fg_color": mp(LIGHT_SURFACE, d_elevated),
+            "fg_color": mp(l_surface, d_elevated),
             "top_fg_color": mp(l_bg, d_bg),
             "border_color": mp(l_lines, d_lines),
         },
@@ -133,7 +141,7 @@ def _build_unified_theme(palette=None) -> dict:
             "fg_color": mp(l_primary, d_primary),
             "hover_color": mp(l_primary_deep, d_primary_deep),
             "border_color": mp(l_primary_deep, d_primary_deep),
-            "text_color": mp("#FFFFFF", "#FFFFFF"),
+            "text_color": mp("#FFFFFF", "#000000"),
         },
         "CTkLabel": {
             "fg_color": "transparent",
@@ -142,7 +150,7 @@ def _build_unified_theme(palette=None) -> dict:
         "CTkEntry": {
             "corner_radius": br,
             "border_width": 1,
-            "fg_color": mp(LIGHT_SURFACE, d_elevated_bottom),
+            "fg_color": mp(l_surface, d_elevated_bottom),
             "border_color": mp(l_lines, d_lines),
             "text_color": mp(l_text, d_text),
             "placeholder_text_color": mp(LIGHT_TEXT_MUTED, DARK_TEXT_MUTED),
@@ -150,7 +158,7 @@ def _build_unified_theme(palette=None) -> dict:
         "CTkSlider": {
             "fg_color": mp(l_lines, d_track),
             "progress_color": mp(l_primary, d_primary),
-            "button_color": mp(LIGHT_SURFACE, d_text),
+            "button_color": mp(l_surface, d_text),
             "button_hover_color": mp(l_primary, d_hover),
         },
         "CTkCheckBox": {
@@ -165,7 +173,7 @@ def _build_unified_theme(palette=None) -> dict:
         "CTkSwitch": {
             "fg_color": mp(l_lines, d_track),
             "progress_color": mp(l_highlight, d_highlight),
-            "button_color": mp(LIGHT_SURFACE, "#FFFFFF"),
+            "button_color": mp(l_surface, "#FFFFFF"),
             "text_color": mp(l_text, d_text),
         },
         "CTkRadioButton": {
@@ -181,14 +189,14 @@ def _build_unified_theme(palette=None) -> dict:
         "CTkOptionMenu": {
             "corner_radius": br,
             "fg_color": mp(l_primary, d_primary),
-            "button_color": mp(LIGHT_PRIMARY_HOVER, d_hover),
+            "button_color": mp(l_primary_deep, d_primary_deep),
             "button_hover_color": mp(l_secondary, d_secondary),
-            "text_color": mp("#FFFFFF", "#FFFFFF"),
+            "text_color": mp("#FFFFFF", "#000000"),
         },
         "CTkComboBox": {
             "corner_radius": br,
             "border_width": 1,
-            "fg_color": mp(LIGHT_SURFACE, d_elevated_bottom),
+            "fg_color": mp(l_surface, d_elevated_bottom),
             "border_color": mp(l_lines, d_lines),
             "button_color": mp(l_lines, d_lines),
             "button_hover_color": mp(l_primary, d_primary),
@@ -196,29 +204,29 @@ def _build_unified_theme(palette=None) -> dict:
         },
         "CTkTextbox": {
             "corner_radius": br,
-            "border_width": 0,
-            "fg_color": mp(LIGHT_SURFACE, d_elevated_bottom),
+            "border_width": 1,
+            "fg_color": mp(l_surface, d_elevated_bottom),
             "border_color": mp(l_lines, d_lines),
             "text_color": mp(l_text, d_text),
             "scrollbar_button_color": mp(l_lines, d_track),
             "scrollbar_button_hover_color": mp(LIGHT_TEXT_MUTED, d_lines),
         },
         "CTkScrollableFrame": {
-            "label_fg_color": mp(l_bg, d_bg),
+            "label_fg_color": mp(l_bg_bottom, d_bg_bottom),
         },
         "DropdownMenu": {
-            "fg_color": mp(LIGHT_SURFACE, d_elevated),
-            "hover_color": mp("#EFEFF4", d_surface),
+            "fg_color": mp(l_surface, d_elevated),
+            "hover_color": mp(l_surface_bottom, d_surface_bottom),
             "text_color": mp(l_text, d_text),
         },
         "CTkSegmentedButton": {
             "corner_radius": br,
             "border_width": 0,
-            "fg_color": mp("#DCDCE2", d_track),
-            "selected_color": mp(LIGHT_SURFACE, d_elevated),
-            "selected_hover_color": mp(LIGHT_SURFACE_BOTTOM, d_elevated_bottom),
-            "unselected_color": mp("#DCDCE2", d_track),
-            "unselected_hover_color": mp("#D0D0D6", d_surface),
+            "fg_color": mp("#E8EAEE", d_track),
+            "selected_color": mp(l_surface, d_elevated),
+            "selected_hover_color": mp(l_surface_bottom, d_elevated_bottom),
+            "unselected_color": mp("#E8EAEE", d_track),
+            "unselected_hover_color": mp("#DCDFE5", d_surface),
             "text_color": mp(l_text, d_text),
         },
         "CTkScrollbar": {

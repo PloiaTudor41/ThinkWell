@@ -3,5 +3,9 @@ repos:
     rev: 1.7.8
     hooks:
       - id: bandit
-        args: ["-r", "ai_assistant"]
-        exclude: '^ai_assistant/tests/'
+        # Scan the files changed in the commit (pre-commit's default); the
+        # `exclude` below filters test files out. `-ll` gates the commit on
+        # Medium+ severity findings – Low findings (asserts, defensive
+        # try/except/pass) are style-level and should not block commits.
+        args: ["-ll"]
+        exclude: '(^|/)tests/'

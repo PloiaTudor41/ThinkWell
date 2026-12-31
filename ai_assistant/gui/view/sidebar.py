@@ -20,22 +20,39 @@ except Exception:
             pass
 
 from .pomodoro_window import open_pomodoro_window
-from typing import Callable, Optional
+from .template_manager_dialog import TemplateManagerDialog
+from typing import Callable, Optional, List, Dict, Any
+from ai_assistant.features.custom_template_manager import CustomTemplateManager
 from ai_assistant.features.task_manager import TaskManager
 from ai_assistant.features.voice_assistant import listen_and_transcribe
+from ai_assistant.features.prompt_templates import get_template, template_names
+from ai_assistant.features.web_search import WebSearchFeature
+from ai_assistant.features.notes_manager import NotesManager
+from ai_assistant.features.reminder_system import reminder_manager
 from ai_assistant.config import ANTHROPIC_MODEL
 from ai_assistant.services.file_dialog import open_file
+import tkinter as tk
 
 from ai_assistant.services.settings_service import SettingsService
 from ai_assistant.database.database import Database
 # removed ThemeEditorDialog import
 from ai_assistant.gui.view.analytics_panel import AnalyticsPanel
-from ..themes import CORNER_RADIUS
+from ..themes import (
+    CORNER_RADIUS,
+    DARK_LINES,
+    DARK_SURFACE,
+    DARK_TEXT_MUTED,
+    LIGHT_LINES,
+    LIGHT_SURFACE,
+    LIGHT_TEXT_MUTED,
+)
+import os
+from datetime import datetime
 
 # A small helper to map display names to model identifiers.
 import os
 MODEL_MAP = {
-    "Gemini": os.getenv("GEMINI_MODEL", "gemini-1.5-flash"),
+    "Gemini": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
 }
 
 
@@ -48,10 +65,18 @@ class SideBar(ctk.CTkFrame):
 
     def __init__(self, master: ctk.CTk, width: int = 200, **kwargs):
         super().__init__(master, width=width, corner_radius=CORNER_RADIUS, **kwargs)
+        self.configure(
+            fg_color=[LIGHT_SURFACE, DARK_SURFACE],
+            border_color=[LIGHT_LINES, DARK_LINES],
+            border_width=1,
+        )
         self._chat_panel: Optional[object] = None
+        self.template_manager = CustomTemplateManager()
         self._build_ui()
         # Load persisted UI preferences.
         self._load_persisted_settings()
+        self._refresh_task_list()
+        self._poll_reminders()
 
     def _load_persisted_settings(self):
         """Apply saved appearance mode, model selection, and custom theme on startup."""
@@ -90,15 +115,35 @@ class SideBar(ctk.CTkFrame):
 
     def _build_ui(self):
         # Title label.
-        ctk.CTkLabel(self, text="Settings", font=ctk.CTkFont(size=15, weight="bold")).pack(pady=(14, 8))
+        title = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
+        title.pack(fill="x", padx=14, pady=(14, 8))
+        ctk.CTkLabel(
+            title,
+            text="Controls",
+            font=ctk.CTkFont(size=15, weight="bold"),
+            anchor="w",
+        ).pack(fill="x")
+        ctk.CTkLabel(
+            title,
+            text="Workspace preferences",
+            font=ctk.CTkFont(size=11),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+            anchor="w",
+        ).pack(fill="x", pady=(1, 0))
 
         # Theme toggle.
         self.theme_switch = ctk.CTkSwitch(self, text="Dark Mode", command=self._toggle_theme)
         self.theme_switch.select() if ctk.get_appearance_mode() == "dark" else self.theme_switch.deselect()
-        self.theme_switch.pack(pady=8)
+        self.theme_switch.pack(fill="x", padx=14, pady=(6, 8))
 
         # Model selector dropdown.
-        ctk.CTkLabel(self, text="Model:", anchor="w").pack(fill="x", padx=12, pady=(12, 4))
+        ctk.CTkLabel(
+            self,
+            text="MODEL",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14, pady=(12, 4))
         self.model_var = ctk.StringVar(value=list(MODEL_MAP.keys())[0])
         self.model_dropdown = ctk.CTkOptionMenu(self, values=list(MODEL_MAP.keys()), variable=self.model_var, command=self._model_changed)
         self.model_dropdown.pack(fill="x", padx=12, pady=4)
@@ -112,13 +157,92 @@ class SideBar(ctk.CTkFrame):
         self.clipboard_btn.pack(fill="x", padx=12, pady=(4, 8))
 
         # Prompt Templates
-        ctk.CTkLabel(self, text="Prompt Template:", anchor="w").pack(fill="x", padx=12)
+        ctk.CTkLabel(
+            self,
+            text="PROMPT TEMPLATE",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14)
         self.prompt_var = ctk.StringVar(value="None")
-        self.prompt_dropdown = ctk.CTkOptionMenu(self, values=["None", "Summarize", "Explain", "Generate Code"], variable=self.prompt_var, command=self._prompt_selected)
-        self.prompt_dropdown.pack(fill="x", padx=12, pady=(4, 8))
+        template_options = ["None"] + template_names()
+        self.prompt_dropdown = ctk.CTkOptionMenu(
+            self, values=template_options, variable=self.prompt_var, command=self._prompt_selected
+        )
+        self.prompt_dropdown.pack(fill="x", padx=12, pady=(4, 2))
+        self.template_sticky_switch = ctk.CTkSwitch(
+            self, text="Keep template active", command=self._toggle_template_sticky
+        )
+        self.template_sticky_switch.pack(fill="x", padx=12, pady=(0, 8))
+        self.manage_templates_btn = ctk.CTkButton(self, text="Manage Templates", command=self._manage_templates)
+        self.manage_templates_btn.pack(fill="x", padx=12, pady=(0, 8))
+
+        # Web Search
+        ctk.CTkLabel(
+            self,
+            text="WEB SEARCH",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14)
+        self.web_search_entry = ctk.CTkEntry(self, placeholder_text="Search query…")
+        self.web_search_entry.pack(fill="x", padx=12, pady=(4, 4))
+        self.web_search_btn = ctk.CTkButton(self, text="Search Web", command=self._web_search)
+        self.web_search_btn.pack(fill="x", padx=12, pady=(0, 8))
+
+        # Task Filters
+        ctk.CTkLabel(
+            self,
+            text="TASK FILTERS",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14)
+
+        # Filter by completion status
+        self.filter_completed_var = ctk.StringVar(value="all")
+        self.filter_completed_dropdown = ctk.CTkOptionMenu(
+            self,
+            values=["all", "active", "completed"],
+            variable=self.filter_completed_var,
+            command=self._apply_task_filters
+        )
+        self.filter_completed_dropdown.pack(fill="x", padx=12, pady=(4, 2))
+
+        # Filter by priority
+        self.filter_priority_var = ctk.StringVar(value="all")
+        self.filter_priority_dropdown = ctk.CTkOptionMenu(
+            self,
+            values=["all", "low", "medium", "high"],
+            variable=self.filter_priority_var,
+            command=self._apply_task_filters
+        )
+        self.filter_priority_dropdown.pack(fill="x", padx=12, pady=(4, 2))
+
+        # Search tasks
+        self.task_search_entry = ctk.CTkEntry(self, placeholder_text="Search tasks…")
+        self.task_search_entry.pack(fill="x", padx=12, pady=(4, 4))
+        self.task_search_btn = ctk.CTkButton(self, text="Search Tasks", command=self._apply_task_filters)
+        self.task_search_btn.pack(fill="x", padx=12, pady=(0, 8))
+
+        # Filter by recurrence
+        self.filter_recurrence_var = ctk.StringVar(value="all")
+        self.filter_recurrence_dropdown = ctk.CTkOptionMenu(
+            self,
+            values=["all", "recurring", "non-recurring"],
+            variable=self.filter_recurrence_var,
+            command=self._apply_task_filters
+        )
+        self.filter_recurrence_dropdown.pack(fill="x", padx=12, pady=(4, 2))
 
         # Search Conversation
-        ctk.CTkLabel(self, text="Search Messages:", anchor="w").pack(fill="x", padx=12)
+        ctk.CTkLabel(
+            self,
+            text="SEARCH MESSAGES",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14)
         self.search_entry = ctk.CTkEntry(self, placeholder_text="Enter keyword…")
         self.search_entry.pack(fill="x", padx=12, pady=(4, 4))
         self.search_btn = ctk.CTkButton(self, text="Search", command=self._search_conversation)
@@ -140,7 +264,13 @@ class SideBar(ctk.CTkFrame):
         self.voice_btn._config = {"state": self.voice_btn.cget("state")}
 
         # Voice language selector
-        ctk.CTkLabel(self, text="Voice Language", anchor="w").pack(fill="x", padx=12)
+        ctk.CTkLabel(
+            self,
+            text="VOICE LANGUAGE",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14)
         self.voice_lang_var = ctk.StringVar(value="en-US")
         self.voice_lang_dropdown = ctk.CTkOptionMenu(self, values=["en-US", "es-ES", "de-DE", "fr-FR", "zh-CN"], variable=self.voice_lang_var)
         self.voice_lang_dropdown.pack(fill="x", padx=12, pady=(2, 8))
@@ -152,6 +282,28 @@ class SideBar(ctk.CTkFrame):
         except ImportError:
             self.voice_btn.configure(state="disabled")
             self.voice_btn._config = {"state": "disabled"}
+
+        # Notes
+        self.note_btn = ctk.CTkButton(self, text="Quick Note", command=self._add_note)
+        self.note_btn.pack(fill="x", padx=12, pady=(4, 8))
+
+        # Reminders
+        self.reminder_btn = ctk.CTkButton(self, text="Add Reminder", command=self._add_reminder)
+        self.reminder_btn.pack(fill="x", padx=12, pady=(4, 8))
+        self.reminder_status = ctk.CTkLabel(self, text="", fg_color="transparent", font=ctk.CTkFont(size=11))
+        self.reminder_status.pack(fill="x", padx=12, pady=(0, 4))
+
+        # Reminder list label
+        ctk.CTkLabel(
+            self,
+            text="REMINDERS",
+            anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        ).pack(fill="x", padx=14, pady=(12, 4))
+
+        self.reminder_frame = ctk.CTkScrollableFrame(self)
+        self.reminder_frame.pack(fill="both", expand=True, padx=12, pady=(4, 8))
 
         # Create Task from Last Assistant Message
         self.task_btn = ctk.CTkButton(self, text="Create Task from Last", command=self._create_task)
@@ -193,6 +345,26 @@ class SideBar(ctk.CTkFrame):
     def register_chat_panel(self, chat_panel: object):
         """Store a reference to the ChatPanel so we can call its ``set_model``."""
         self._chat_panel = chat_panel
+
+    def _send_to_chat(self, text: str, *, apply_template: bool = True):
+        """Route a user message through the unified ChatPanel submission path."""
+        if not self._chat_panel or not text.strip():
+            return
+        if hasattr(self._chat_panel, "submit_message"):
+            self._chat_panel.submit_message(text, apply_template=apply_template)
+        else:
+            self._chat_panel._add_message("user", text)
+            self._chat_panel.history.append({"role": "user", "content": text})
+            self._chat_panel.send_btn.configure(state="disabled")
+            if hasattr(self._chat_panel, "_fetch_reply"):
+                import asyncio
+                try:
+                    asyncio.run(self._chat_panel._fetch_reply())
+                except RuntimeError:
+                    import threading
+                    def _run():
+                        asyncio.run(self._chat_panel._fetch_reply())
+                    threading.Thread(target=_run, daemon=True).start()
 
     # ---------------------------------------------------------------------
     # Callbacks
@@ -257,20 +429,41 @@ class SideBar(ctk.CTkFrame):
             return
         if not text:
             return
-        if self._chat_panel:
-            self._chat_panel._add_message("user", text)
-            self._chat_panel.history.append({"role": "user", "content": text})
-            self._chat_panel.send_btn.configure(state="disabled")
-            if hasattr(self._chat_panel, "_fetch_reply"):
-                self._chat_panel._fetch_reply()
+        self._send_to_chat(text)
 
     def _prompt_selected(self, selection: str):
-        templates = {"Summarize": "Summarize the following text:\n", "Explain": "Explain the concept described below:\n", "Generate Code": "Generate Python code for the following description:\n"}
-        tmpl = templates.get(selection)
-        if tmpl and self._chat_panel:
-            self._chat_panel.set_pending_template(tmpl)
-        elif self._chat_panel:
-            self._chat_panel.set_pending_template(None)
+        if not self._chat_panel:
+            return
+        sticky = bool(self.template_sticky_switch.get())
+        if selection == "None":
+            if hasattr(self._chat_panel, "set_template"):
+                self._chat_panel.set_template(None, None, sticky=False)
+            else:
+                self._chat_panel.set_pending_template(None)
+            return
+        tmpl = get_template(selection)
+        if tmpl and hasattr(self._chat_panel, "set_template"):
+            self._chat_panel.set_template(tmpl.name, tmpl.prefix, tmpl.system, sticky=sticky)
+        elif tmpl:
+            self._chat_panel.set_pending_template(tmpl.prefix)
+
+    def _toggle_template_sticky(self):
+        sticky = bool(self.template_sticky_switch.get())
+        if self._chat_panel and hasattr(self._chat_panel, "set_template_sticky"):
+            self._chat_panel.set_template_sticky(sticky)
+        # Re-apply current template selection with updated sticky flag.
+        self._prompt_selected(self.prompt_var.get())
+
+    def _web_search(self):
+        query = self.web_search_entry.get().strip()
+        if not query:
+            return
+        try:
+            results = WebSearchFeature.search(query)
+        except Exception as e:
+            print(f"Web search failed: {e}")
+            return
+        self._send_to_chat(f"Here are web search results for my query:\n\n{results}\n\nPlease summarize the most relevant findings.")
 
     def _search_conversation(self):
         keyword = self.search_entry.get().strip()
@@ -279,7 +472,7 @@ class SideBar(ctk.CTkFrame):
 
     def _attach_file(self):
         path = open_file(title="Select a file", filetypes=[("Text files", "*.txt"), ("PDF files", "*.pdf"), ("All files", "*.*")])
-        if not path or not path.exists():
+        if not path or not path.is_file():
             return
         if path.suffix.lower() == ".pdf":
             try:
@@ -297,11 +490,7 @@ class SideBar(ctk.CTkFrame):
                 print(f"File read failed: {e}")
                 return
         if self._chat_panel:
-            self._chat_panel._add_message("user", content)
-            self._chat_panel.history.append({"role": "user", "content": content})
-            self._chat_panel.send_btn.configure(state="disabled")
-            if hasattr(self._chat_panel, "_fetch_reply"):
-                self._chat_panel._fetch_reply()
+            self._send_to_chat(content)
 
     def _custom_theme(self):
         try:
@@ -314,12 +503,33 @@ class SideBar(ctk.CTkFrame):
             # Persist the chosen accent colour; the built‑in palettes will handle it.
             settings = SettingsService(Database())
             settings.set("accent_color", colour)
-            # No custom theme file is applied to avoid breaking CustomTkinter's theme structure.
+            theme = {"color": {"accent": colour}}
+            try:
+                ctk.set_default_color_theme(theme)
+            except Exception:
+                # CustomTkinter expects a theme file path; persist-only is still useful.
+                pass
         except Exception as e:
             print(f"Failed to apply custom theme: {e}")
 
+    def _manage_templates(self):
+        """Open the template management dialog and refresh the dropdown afterwards."""
+        if not hasattr(self, "_template_dialog") or not self._template_dialog.winfo_exists():
+            self._template_dialog = TemplateManagerDialog(self)
+            self._template_dialog.bind("<Destroy>", lambda _e: self._refresh_prompt_templates())
+        else:
+            self._template_dialog.focus()
+
+    def _refresh_prompt_templates(self):
+        options = ["None"] + template_names()
+        current = self.prompt_var.get()
+        self.prompt_dropdown.configure(values=options)
+        if current not in options:
+            self.prompt_var.set("None")
+            self._prompt_selected("None")
+
     def _open_theme_editor(self):
-        ThemeEditorDialog(self.master).grab_set()
+        print("Theme editor is not available in this build.")
 
     def _open_analytics(self):
         AnalyticsPanel(self.master).grab_set()
@@ -340,7 +550,25 @@ class SideBar(ctk.CTkFrame):
         self.error_count_label.configure(text="Errors: 0")
 
     def _add_tooltips(self):
-        tooltips = {"theme_switch": "Toggle dark/light mode", "model_dropdown": "Select AI model", "clear_btn": "Clear the conversation history", "clipboard_btn": "Paste clipboard contents as a message", "prompt_dropdown": "Choose a prompt template", "search_btn": "Search messages for a keyword", "attach_btn": "Attach a file to the conversation", "theme_color_btn": "Pick a custom accent colour", "voice_btn": "Activate voice input", "task_btn": "Create a task from the last assistant reply", "export_btn": "Export the conversation to a markdown file", "export_tasks_btn": "Export current tasks to a markdown file", "import_tasks_btn": "Import tasks from a markdown file", "reset_stats_btn": "Reset telemetry counters"}
+        tooltips = {
+            "theme_switch": "Toggle dark/light mode",
+            "model_dropdown": "Select AI model",
+            "clear_btn": "Clear the conversation history",
+            "clipboard_btn": "Paste clipboard contents as a message",
+            "prompt_dropdown": "Choose a prompt template",
+            "template_sticky_switch": "Keep the selected template active for every message",
+            "web_search_btn": "Search the web and send results to the AI",
+            "note_btn": "Save a quick note",
+            "reminder_btn": "Set a timed reminder",
+            "search_btn": "Search messages for a keyword",
+            "attach_btn": "Attach a file to the conversation",
+            "voice_btn": "Activate voice input",
+            "task_btn": "Create a task from the last assistant reply",
+            "export_btn": "Export the conversation to a markdown file",
+            "export_tasks_btn": "Export current tasks to a markdown file",
+            "import_tasks_btn": "Import tasks from a markdown file",
+            "reset_stats_btn": "Reset telemetry counters",
+        }
         for attr, msg in tooltips.items():
             widget = getattr(self, attr, None)
             if widget:
@@ -350,12 +578,55 @@ class SideBar(ctk.CTkFrame):
         if hasattr(self, "voice_lang_dropdown"):
             CTkTooltip(self.voice_lang_dropdown, message="Select voice input language")
 
+    def _get_task_list_for_dropdown(self) -> str:
+        """Get formatted list of tasks for the dropdown in reminder dialog."""
+        try:
+            tm = TaskManager()
+            tasks = tm.list_tasks()
+            if not tasks:
+                return "No tasks available\nNone"
+
+            lines = ["None"]  # Default option
+            for task in tasks:
+                task_id = task.get("id", "")
+                title = task.get("title", "Untitled")
+                if task_id and title:
+                    lines.append(f"{task_id}: {title}")
+            return "\n".join(lines)
+        except Exception as e:
+            print(f"Error getting task list: {e}")
+            return "Error loading tasks\nNone"
+
+    def _jump_to_task(self, task_id: str):
+        """Jump to and highlight the specified task in the task list."""
+        try:
+            tm = TaskManager()
+            tasks = tm.list_tasks()
+            for idx, task in enumerate(tasks):
+                if task.get("id") == task_id:
+                    # Found the task, now we need to select/scroll to it
+                    # Since we can't directly set focus to a specific widget in the scrollable frame,
+                    # we'll refresh the task list and try to make it visible
+                    self._refresh_task_list()
+
+                    # Find the task frame and try to make it visible
+                    # This is a simplified approach - in a real implementation we might
+                    # want to scroll to the specific item
+                    print(f"Jumped to task: {task.get('title', '')}")
+                    break
+        except Exception as e:
+            print(f"Error jumping to task: {e}")
+
     def _toggle_task_completed(self, index: int, completed: bool):
         try:
             tm = TaskManager()
             if 0 <= index < len(tm.tasks):
-                tm.tasks[index]["completed"] = completed
-                tm._save_tasks()
+                tm.toggle_completed(index)
+                # Note: toggle_completed already saves, but we double-check the state to ensure consistency
+                # If the completion state doesn't match what we wanted, we manually set it
+                if tm.tasks[index].get("completed", False) != completed:
+                    tm.tasks[index]["completed"] = completed
+                    tm._save_tasks()
         except Exception as e:
             print(f"Failed to toggle task completed: {e}")
         self._refresh_task_list()
@@ -419,11 +690,173 @@ class SideBar(ctk.CTkFrame):
             print(f"Voice input error: {exc}")
             return
         if self._chat_panel:
-            self._chat_panel._add_message("user", transcript)
-            self._chat_panel.history.append({"role": "user", "content": transcript})
-            self._chat_panel.send_btn.configure(state="disabled")
-            if hasattr(self._chat_panel, "_fetch_reply"):
-                self._chat_panel._fetch_reply()
+            self._send_to_chat(transcript)
+
+    def _add_note(self):
+        dialog = ctk.CTkInputDialog(text="Note title:", title="Quick Note")
+        title = dialog.get_input()
+        if not title or not title.strip():
+            return
+        content_dialog = ctk.CTkInputDialog(text="Note content (optional):", title="Quick Note")
+        content = content_dialog.get_input() or ""
+        try:
+            NotesManager().add_note(title.strip(), content.strip())
+            print(f"Note saved: {title.strip()}")
+        except Exception as e:
+            print(f"Failed to save note: {e}")
+
+    def _add_reminder(self):
+        msg_dialog = ctk.CTkInputDialog(text="Reminder message:", title="Add Reminder")
+        message = msg_dialog.get_input()
+        if not message or not message.strip():
+            return
+
+        time_dialog = ctk.CTkInputDialog(
+            text="When? (YYYY-MM-DD HH:MM, 24h):", title="Add Reminder"
+        )
+        time_str = time_dialog.get_input()
+        if not time_str or not time_str.strip():
+            return
+
+        # Task selection dialog
+        task_dialog = ctk.CTkInputDialog(
+            text="Link to Task (optional):\n" + self._get_task_list_for_dropdown(),
+            title="Add Reminder"
+        )
+        task_selection = task_dialog.get_input()
+
+        try:
+            from datetime import datetime
+            remind_at = datetime.strptime(time_str.strip(), "%Y-%m-%d %H:%M")
+            reminder_id = reminder_manager.add_reminder(message.strip(), remind_at)
+
+            # Link to task if selected
+            if task_selection and task_selection.strip() and task_selection.strip() != "None":
+                # Extract task ID from selection (format: "ID: Title")
+                try:
+                    task_id = task_selection.split(":")[0].strip()
+                    if task_id:
+                        reminder_manager.link_reminder_to_task(reminder_id, task_id)
+                except (IndexError, AttributeError):
+                    pass  # Invalid selection format, ignore linking
+
+            self.reminder_status.configure(text=f"Reminder set for {time_str.strip()}")
+            print(f"Reminder set: {message.strip()} at {time_str.strip()}")
+            self._refresh_reminder_list()  # Refresh to show the new reminder with link
+        except ValueError:
+            print("Invalid date format. Use YYYY-MM-DD HH:MM")
+        except Exception as e:
+            print(f"Failed to add reminder: {e}")
+
+    def _poll_reminders(self):
+        """Check for due reminders every 60 seconds."""
+        try:
+            due = reminder_manager.due_reminders()
+            for r in due:
+                msg = r.get("message", "Reminder")
+                self.reminder_status.configure(text=f"Reminder: {msg}")
+                print(f"REMINDER: {msg}")
+                reminder_manager.remove_reminder(r["id"])
+        except Exception as e:
+            print(f"Reminder poll failed: {e}")
+        self.after(60_000, self._poll_reminders)
+
+    def _refresh_reminder_list(self):
+        """Refresh the reminder list UI."""
+        for widget in self.reminder_frame.winfo_children():
+            try:
+                widget.destroy()
+            except Exception:
+                pass
+
+        try:
+            reminders = reminder_manager.get_all()
+        except Exception as e:
+            print(f"Failed to load reminders: {e}")
+            reminders = []
+
+        for idx, reminder in enumerate(reminders):
+            msg = reminder.get("message", "")
+            remind_at = reminder.get("remind_at", "")
+            linked_task_id = reminder.get("linked_task_id")
+
+            # Format time
+            time_str = ""
+            if remind_at:
+                try:
+                    dt = datetime.fromisoformat(remind_at.replace("Z", "+00:00"))
+                    time_str = dt.strftime("%Y-%m-%d %H:%M")
+                except Exception:
+                    time_str = remind_at
+
+            # Main reminder text
+            reminder_text = f"[{time_str}] {msg}" if time_str else msg
+
+            row_frame = ctk.CTkFrame(self.reminder_frame)
+            row_frame.pack(fill="x", padx=4, pady=2)
+
+            # Reminder label
+            lbl = ctk.CTkLabel(
+                row_frame,
+                text=reminder_text,
+                wraplength=300,
+                anchor="w",
+            )
+            lbl.pack(side="left", fill="x", expand=True, padx=2)
+
+            # If linked to a task, show task title and snippet
+            if linked_task_id:
+                try:
+                    task = task_manager.get_task_by_id(linked_task_id)
+                    if task:
+                        task_title = task.get("title", "")
+                        task_snippet = task.get("description", "")[:100]  # First 100 chars
+                        if len(task.get("description", "")) > 100:
+                            task_snippet += "..."
+
+                        task_text = f"🔗 {task_title}: {task_snippet}"
+                        task_lbl = ctk.CTkLabel(
+                            row_frame,
+                            text=task_text,
+                            wraplength=200,
+                            anchor="w",
+                            text_color=["#1F6AA5", "#DCE4EE"],  # Blueish
+                            cursor="hand2",  # Hand cursor on hover
+                        )
+                        task_lbl.pack(side="left", padx=10)
+                        # Bind click event to jump to task
+                        task_lbl.bind("<Button-1>", lambda e, t_id=linked_task_id: self._jump_to_task(t_id))
+                    else:
+                        # Task not found
+                        task_lbl = ctk.CTkLabel(
+                            row_frame,
+                            text="🔗 [Deleted Task]",
+                            text_color=["#FF453A", "#FF453A"],  # Red
+                        )
+                        task_lbl.pack(side="left", padx=10)
+                except Exception as e:
+                    print(f"Error loading task for reminder {reminder.get('id')}: {e}")
+                    task_lbl = ctk.CTkLabel(
+                        row_frame,
+                        text="🔗 [Error loading task]",
+                        text_color=["#FF453A", "#FF453A"],
+                    )
+                    task_lbl.pack(side="left", padx=10)
+
+            # Context menu for unlinking
+            def show_context_menu(event, rem_id=reminder.get("id")):
+                menu = tk.Menu(self, tearoff=0)
+                menu.add_command(label="Unlink Task", command=lambda: self._unlink_reminder_from_task(rem_id))
+                try:
+                    menu.tk_popup(event.x_root, event.y_root)
+                finally:
+                    menu.grab_release()
+
+            row_frame.bind("<Button-3>", show_context_menu)  # Right-click
+
+        if reminders:
+            # Add a button to clear all reminders? Not in the plan, but we can add for completeness.
+            pass
 
     def _refresh_task_list(self):
         for widget in self.task_frame.winfo_children():
@@ -432,8 +865,8 @@ class SideBar(ctk.CTkFrame):
             except Exception:
                 pass
         try:
-            tm = TaskManager()
-            tasks = tm.list_tasks()
+            # Get filtered tasks based on current UI selections
+            tasks = self._get_filtered_tasks()
         except Exception as e:
             print(f"Failed to load tasks: {e}")
             tasks = []
@@ -442,28 +875,118 @@ class SideBar(ctk.CTkFrame):
             desc = task.get("description", "")
             priority = task.get("priority")
             tags = task.get("tags", [])
+            due_date = task.get("due_date")
             parts = [f"• {title}"]
             if desc:
                 parts.append(f": {desc}")
             if priority:
-                parts.append(f"[Priority: {priority.title()}]")
+                # Add priority with visual indicator
+                priority_colors = {
+                    "high": ("🔴", "#FF453A"),  # Red
+                    "medium": ("🟡", "#FF9500"),  # Orange
+                    "low": ("🟢", "#30D158")   # Green
+                }
+                priority_icon, priority_color = priority_colors.get(priority.lower(), ("⚪", "#8E8E93"))
+                parts.append(f"{priority_icon} [{priority.title()}]")
             if tags:
                 parts.append(f"[Tags: {', '.join(tags)}]")
+            if task.get("recurrence"):
+                recurrence = task["recurrence"]
+                freq = recurrence.get("frequency", "").title()
+                interval = recurrence.get("interval", 1)
+                if interval > 1:
+                    parts.append(f"[Repeat: Every {interval} {freq.lower()}]")
+                else:
+                    parts.append(f"[Repeat: {freq}]")
+            # Check if task is overdue
+            is_overdue = False
+            if due_date and not task.get("completed", False):
+                try:
+                    due_date_obj = datetime.strptime(due_date, "%Y-%m-%d")
+                    if due_date_obj.date() < datetime.now().date():
+                        is_overdue = True
+                except ValueError:
+                    pass  # Invalid date format, ignore
+
             label_text = " ".join(parts)
+            if is_overdue:
+                label_text = f"⚠️ {label_text}"  # Add warning sign for overdue
+
             row_frame = ctk.CTkFrame(self.task_frame)
             row_frame.pack(fill="x", padx=4, pady=2)
             completed_var = ctk.BooleanVar(value=task.get("completed", False))
             chk = ctk.CTkCheckBox(row_frame, variable=completed_var, command=lambda i=idx, var=completed_var: self._toggle_task_completed(i, var.get()))
             chk.pack(side="left", padx=2)
-            lbl = ctk.CTkLabel(row_frame, text=label_text, wraplength=400, anchor="w")
+            lbl = ctk.CTkLabel(
+                row_frame,
+                text=label_text,
+                wraplength=400,
+                anchor="w",
+                text_color=["#FF453A", "#FF453A"] if is_overdue else None  # Red for overdue tasks
+            )
             lbl.pack(side="left", fill="x", expand=True)
-            sub_btn = ctk.CTkButton(row_frame, text="Add Sub‑task", width=80, command=lambda i=idx: print(f"Add sub‑task to {i} (TODO UI)"))
+            sub_btn = ctk.CTkButton(
+                row_frame, text="Add Sub‑task", width=80, command=lambda i=idx: self._add_subtask(i)
+            )
             sub_btn.pack(side="right", padx=2)
             del_btn = ctk.CTkButton(row_frame, text="Delete", width=60, command=lambda i=idx: self._delete_task(i))
             del_btn.pack(side="right", padx=2)
         if tasks:
             clear_all_btn = ctk.CTkButton(self.task_frame, text="Clear All Tasks", command=self._clear_all_tasks)
             clear_all_btn.pack(fill="x", padx=4, pady=4)
+
+    def _get_filtered_tasks(self) -> List[Dict[str, Any]]:
+        """Get tasks filtered by current UI selections."""
+        try:
+            tm = TaskManager()
+            # Get filter values from UI
+            completed_filter = self.filter_completed_var.get()
+            priority_filter = self.filter_priority_var.get()
+            recurrence_filter = self.filter_recurrence_var.get() if hasattr(self, 'filter_recurrence_var') else "all"
+            search_text = self.task_search_entry.get().strip() if hasattr(self, 'task_search_entry') else ""
+
+            # Convert UI values to filter parameters
+            completed = None if completed_filter == "all" else (completed_filter == "completed")
+            priority = None if priority_filter == "all" else priority_filter
+            tags = None  # Not implemented in UI yet
+            due_before = None  # Not implemented in UI yet
+            due_after = None   # Not implemented in UI yet
+            search_text_filter = search_text if search_text else None
+            recurrence = None if recurrence_filter == "all" else (recurrence_filter == "recurring")
+
+            return tm.filter_tasks(
+                completed=completed,
+                priority=priority,
+                tags=tags,
+                due_before=due_before,
+                due_after=due_after,
+                search_text=search_text_filter,
+                recurrence=recurrence
+            )
+        except Exception as e:
+            print(f"Error filtering tasks: {e}")
+            # Fallback to all tasks if filtering fails
+            try:
+                tm = TaskManager()
+                return tm.list_tasks()
+            except Exception:
+                return []
+
+    def _apply_task_filters(self, choice: str = None):
+        """Apply task filters when UI controls change."""
+        self._refresh_task_list()
+
+    def _add_subtask(self, index: int):
+        dialog = ctk.CTkInputDialog(text="Sub-task title:", title="Add Sub-task")
+        title = dialog.get_input()
+        if not title or not title.strip():
+            return
+        try:
+            tm = TaskManager()
+            tm.add_subtask(index, title.strip(), "")
+            self._refresh_task_list()
+        except Exception as e:
+            print(f"Failed to add sub-task: {e}")
 
     def _delete_task(self, index: int):
         try:
@@ -480,6 +1003,8 @@ class SideBar(ctk.CTkFrame):
         except Exception as e:
             print(f"Failed to clear tasks: {e}")
         self._refresh_task_list()
+
+    
 
     def _create_task(self):
         if not self._chat_panel:

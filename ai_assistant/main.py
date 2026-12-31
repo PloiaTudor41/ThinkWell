@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover
 if load_dotenv:
     env_path = pathlib.Path(__file__).resolve().parent / ".env"
     load_dotenv(dotenv_path=env_path)
-
+ 
 # Import the GUI bootstrap module. ``app.py`` configures CustomTkinter, applies the
 # user's saved theme/model settings and starts the Tk event loop.
 # Importing the module has the side‑effect of launching the UI.
@@ -31,3 +31,4 @@ except Exception as exc:  # pragma: no cover
     # ``customtkinter`` is missing.
     print(f"Failed to start ThinkWell AI Assistant: {exc}", file=sys.stderr)
     sys.exit(1)
+

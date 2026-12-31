@@ -6,10 +6,17 @@ It uses the PomodoroTimer service defined in timer_service.py.
 import customtkinter as ctk
 import asyncio
 from .timer_service import PomodoroTimer
+from ai_assistant.gui.themes import (
+    CORNER_RADIUS,
+    DARK_PRIMARY,
+    DARK_TEXT_MUTED,
+    LIGHT_PRIMARY,
+    LIGHT_TEXT_MUTED,
+)
 
 class PomodoroPanel(ctk.CTkFrame):
     def __init__(self, master, work_minutes=25, break_minutes=5, **kwargs):
-        super().__init__(master, corner_radius=12, **kwargs)
+        super().__init__(master, corner_radius=CORNER_RADIUS, **kwargs)
         self.work_seconds = work_minutes * 60
         self.break_seconds = break_minutes * 60
         self.timer = PomodoroTimer(
@@ -21,11 +28,11 @@ class PomodoroPanel(ctk.CTkFrame):
         # -----------------------------------------------------------------
         # Interval settings (work / break minutes) – placed above the timer.
         # -----------------------------------------------------------------
-        settings_frame = ctk.CTkFrame(self)
-        settings_frame.pack(fill="x", padx=5, pady=5)
+        settings_frame = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
+        settings_frame.pack(fill="x", padx=8, pady=(2, 10))
         self._work_var = ctk.IntVar(value=work_minutes)
         self._break_var = ctk.IntVar(value=break_minutes)
-        ctk.CTkLabel(settings_frame, text="Work (min):").grid(row=0, column=0, padx=5, pady=2, sticky="e")
+        ctk.CTkLabel(settings_frame, text="Work", text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED]).grid(row=0, column=0, padx=5, pady=2, sticky="e")
         # Use simple entry fields instead of CTkSpinbox (not available in this CTk version).
         work_entry = ctk.CTkEntry(
             settings_frame,
@@ -33,7 +40,7 @@ class PomodoroPanel(ctk.CTkFrame):
             textvariable=self._work_var,
         )
         work_entry.grid(row=0, column=1, padx=5, pady=2)
-        ctk.CTkLabel(settings_frame, text="Break (min):").grid(row=1, column=0, padx=5, pady=2, sticky="e")
+        ctk.CTkLabel(settings_frame, text="Break", text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED]).grid(row=1, column=0, padx=5, pady=2, sticky="e")
         break_entry = ctk.CTkEntry(
             settings_frame,
             width=60,
@@ -44,19 +51,29 @@ class PomodoroPanel(ctk.CTkFrame):
         apply_btn.grid(row=2, column=0, columnspan=2, pady=4)
 
         # UI – timer display and control buttons.
-        self.time_label = ctk.CTkLabel(self, text=self._format_time(self.work_seconds), font=("Helvetica", 24))
-        self.time_label.pack(pady=10)
+        self.time_label = ctk.CTkLabel(
+            self,
+            text=self._format_time(self.work_seconds),
+            font=ctk.CTkFont(size=44, weight="bold"),
+            text_color=[LIGHT_PRIMARY, DARK_PRIMARY],
+        )
+        self.time_label.pack(pady=(4, 12))
         # Buttons container
-        btn_frame = ctk.CTkFrame(self)
+        btn_frame = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
         btn_frame.pack(pady=5)
-        self.start_btn = ctk.CTkButton(btn_frame, text="Start", command=self._start)
+        self.start_btn = ctk.CTkButton(btn_frame, text="Start", width=74, command=self._start)
         self.start_btn.grid(row=0, column=0, padx=5)
-        self.pause_btn = ctk.CTkButton(btn_frame, text="Pause", command=self._pause, state="disabled")
+        self.pause_btn = ctk.CTkButton(btn_frame, text="Pause", width=74, command=self._pause, state="disabled")
         self.pause_btn.grid(row=0, column=1, padx=5)
-        self.reset_btn = ctk.CTkButton(btn_frame, text="Reset", command=self._reset, state="disabled")
+        self.reset_btn = ctk.CTkButton(btn_frame, text="Reset", width=74, command=self._reset, state="disabled")
         self.reset_btn.grid(row=0, column=2, padx=5)
         # Phase label
-        self.phase_label = ctk.CTkLabel(self, text="Work", font=("Helvetica", 12))
+        self.phase_label = ctk.CTkLabel(
+            self,
+            text="Work",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+        )
         # Attach finish callback to trigger a notification when timer ends.
         self.timer.on_finish = self._timer_finished
         self.phase_label.pack(pady=5)

@@ -1,7 +1,10 @@
-"""Deprecated wrapper for Backward compatibility.
+"""SideBar UI component.
 
-The original ``SideBar`` class was moved to ``gui.view.sidebar`` as part of the MVC refactor.
-This module re‑exports the class so existing imports continue to work without modification.
+The implementation lives in ``gui.view.sidebar``. This module re-exports it so
+legacy imports (``ai_assistant.gui.sidebar.SideBar``) stay in sync with the UI
+the app actually launches.
 """
 
-from ..view.sidebar import SideBar  # noqa: F401
+from .view.sidebar import SideBar, MODEL_MAP
+
+__all__ = ["SideBar", "MODEL_MAP"]

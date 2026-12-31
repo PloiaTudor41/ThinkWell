@@ -1,47 +1,48 @@
 """Theme colour definitions for the CustomTkinter UI.
 
-Deeper neutrals and indigo accents with explicit gradient stop colours for
-backgrounds, cards, and buttons.
+Black-and-white theme with inverted button colors:
+- Light mode: Black buttons on white background
+- Dark mode: White buttons on dark background
 """
 
 # ---------------------------------------------------------------------------
-# Light mode
+# Light mode (white background, black text, black buttons)
 # ---------------------------------------------------------------------------
-LIGHT_BG_TOP = "#F0F0F5"
-LIGHT_BG_BOTTOM = "#D8D8DE"
+LIGHT_BG_TOP = "#FFFFFF"
+LIGHT_BG_BOTTOM = "#F8F8F8"
 LIGHT_BG = LIGHT_BG_TOP
-LIGHT_SURFACE = "#FAFAFE"
-LIGHT_SURFACE_BOTTOM = "#ECECF2"
-LIGHT_TEXT = "#1D1D1F"
-LIGHT_TEXT_MUTED = "#7C7C80"
-LIGHT_PRIMARY = "#4A48C9"
-LIGHT_PRIMARY_DEEP = "#3A38A8"
-LIGHT_PRIMARY_HOVER = "#5553D6"
-LIGHT_SECONDARY = "#9B49C8"
-LIGHT_ACCENT = "#2FBF5A"
-LIGHT_LINES = "#C8C8CE"
+LIGHT_SURFACE = "#FFFFFF"
+LIGHT_SURFACE_BOTTOM = "#F8F8F8"
+LIGHT_TEXT = "#000000"
+LIGHT_TEXT_MUTED = "#555555"
+LIGHT_PRIMARY = "#000000"          # Black buttons
+LIGHT_PRIMARY_DEEP = "#000000"
+LIGHT_PRIMARY_HOVER = "#333333"
+LIGHT_SECONDARY = "#A9A9A9"
+LIGHT_ACCENT = "#808080"
+LIGHT_LINES = "#E0E0E0"
 
 # ---------------------------------------------------------------------------
-# Dark mode
+# Dark mode (dark background, white text, white buttons)
 # ---------------------------------------------------------------------------
-DARK_BG_TOP = "#141416"
-DARK_BG_BOTTOM = "#060608"
+DARK_BG_TOP = "#000000"
+DARK_BG_BOTTOM = "#111111"
 DARK_BG = DARK_BG_TOP
-DARK_SURFACE = "#1A1A1D"
-DARK_SURFACE_BOTTOM = "#121214"
-DARK_SURFACE_ELEVATED = "#242428"
-DARK_SURFACE_ELEVATED_BOTTOM = "#1A1A1E"
-DARK_TEXT = "#F5F5F7"
-DARK_TEXT_MUTED = "#8E8E93"
-DARK_PRIMARY = "#5B59D6"
-DARK_PRIMARY_DEEP = "#4543B8"
-DARK_PRIMARY_HOVER = "#6E6CE8"
-DARK_SECONDARY = "#A855C7"
-DARK_ACCENT = "#28B84C"
-DARK_LINES = "#3A3A3E"
-DARK_PROGRESS_BG = "#2A2A2E"
+DARK_SURFACE = "#111111"
+DARK_SURFACE_BOTTOM = "#0A0A0A"
+DARK_TEXT = "#FFFFFF"
+DARK_TEXT_MUTED = "#CCCCCC"
+DARK_PRIMARY = "#FFFFFF"          # White buttons
+DARK_PRIMARY_DEEP = "#F0F0F0"
+DARK_PRIMARY_HOVER = "#DDDDDD"
+DARK_SECONDARY = "#404040"
+DARK_ACCENT = "#606060"
+DARK_LINES = "#333333"
+DARK_PROGRESS_BG = "#222222"
+DARK_SURFACE_ELEVATED = "#1A1A1A"
+DARK_SURFACE_ELEVATED_BOTTOM = "#151515"
 
-CORNER_RADIUS = 10
+CORNER_RADIUS = 8
 BUTTON_CORNER_RADIUS = 8
 
 LIGHT_THEME = {
@@ -71,7 +72,7 @@ DARK_THEME = {
         "secondary": DARK_SECONDARY,
         "highlight": DARK_ACCENT,
         "button_bg": DARK_PRIMARY,
-        "button_fg": "#FFFFFF",
+        "button_fg": "#000000",
         "secondary_accent": DARK_ACCENT,
         "progress_bg": DARK_PROGRESS_BG,
         "progress_color": DARK_ACCENT,
@@ -102,8 +103,6 @@ __all__ = [
     "DARK_BG_BOTTOM",
     "DARK_SURFACE",
     "DARK_SURFACE_BOTTOM",
-    "DARK_SURFACE_ELEVATED",
-    "DARK_SURFACE_ELEVATED_BOTTOM",
     "DARK_TEXT",
     "DARK_TEXT_MUTED",
     "DARK_PRIMARY",
@@ -113,6 +112,8 @@ __all__ = [
     "DARK_ACCENT",
     "DARK_LINES",
     "DARK_PROGRESS_BG",
+    "DARK_SURFACE_ELEVATED",
+    "DARK_SURFACE_ELEVATED_BOTTOM",
     "CORNER_RADIUS",
     "BUTTON_CORNER_RADIUS",
 ]

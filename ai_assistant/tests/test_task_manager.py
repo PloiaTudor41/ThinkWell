@@ -50,7 +50,7 @@ def test_export_and_import_tasks(tmp_path, monkeypatch):
         content = f.read()
     tasks = []
     current = None
-    for line in content.splitlines():
+    for line in content.splitlines():       
         if line.startswith("##"):
             if current:
                 tasks.append(current)

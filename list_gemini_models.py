@@ -11,7 +11,7 @@ if project_root not in sys.path:
 import google.generativeai as genai
 
 # Use the key you provided – replace with your actual key if needed
-api_key = os.getenv("GEMINI_API_KEY") or "AIzaSyAw6UYyJZcKYfSz2DRau0oetJ5lLSPRTYI"
+api_key = os.getenv("GEMINI_API_KEY")  # Must be set in the environment
 genai.configure(api_key=api_key)
 
 # List models (may raise if API disabled)

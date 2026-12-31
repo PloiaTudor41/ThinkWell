@@ -6,7 +6,7 @@ macOS-like look with rounded corners, soft colour palettes, and generous
 spacing.
 """
 
-import sys, importlib, os
+import sys, importlib, importlib.util, os
 # Try to import the real CustomTkinter library from site‑packages.
 # If a local stub named ``customtkinter`` exists in the project directory it will be
 # shadowed by the pip‑installed package. We explicitly look for the site‑package
@@ -64,7 +64,8 @@ apply_theme(_initial_mode)
 # Create the root window with a modern rounded style.
 root = ctk.CTk()
 root.title("ThinkWell AI Assistant")
-root.geometry("960x640")
+root.geometry("1080x720")
+root.minsize(920, 620)
 
 backdrop = GradientBackground(root)
 backdrop.pack(fill="both", expand=True)

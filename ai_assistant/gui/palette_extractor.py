@@ -57,11 +57,17 @@ def _download_image(url: str) -> bytes:
             print(f"requests failed for {url}: {e}", file=sys.stderr)
 
     # 3️⃣  urllib fallback – we also set a User‑Agent header here.
+    # Only allow http/https schemes so file:// or custom schemes can never be
+    # fetched through this path.
+    if not url.lower().startswith(("http://", "https://")):
+        raise ValueError(f"Only http/https URLs are supported, got: {url!r}")
     try:
         req = urllib.request.Request(
             url, headers={"User-Agent": "Mozilla/5.0"}
         )
-        with urllib.request.urlopen(req, timeout=15) as f:
+        # Scheme is validated above (http/https only) – B310 is a false
+        # positive here.
+        with urllib.request.urlopen(req, timeout=15) as f:  # nosec B310
             return f.read()
     except Exception as e:
         raise RuntimeError(f"Failed to download image {url}: {e}")

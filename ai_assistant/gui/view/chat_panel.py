@@ -6,9 +6,12 @@ The panel uses the `AIClient` implemented in `ai/ai_client.py` to send the conve
 """
 
 import asyncio
+import copy
 import customtkinter as ctk
 import sys
-from typing import List, Dict
+import threading
+import time
+from typing import List, Dict, Optional
 
 # Import the AI client – a singleton per ChatPanel instance.
 from ai_assistant.ai.ai_client import AIClient
@@ -19,6 +22,17 @@ import pathlib
 from ai_assistant.services.settings_service import SettingsService
 from ai_assistant.database.database import Database
 from ai_assistant.services.telemetry_service import record as record_telemetry
+from ..themes import (
+    CORNER_RADIUS,
+    DARK_PRIMARY,
+    DARK_SURFACE_ELEVATED,
+    DARK_TEXT,
+    DARK_TEXT_MUTED,
+    LIGHT_PRIMARY,
+    LIGHT_SURFACE_BOTTOM,
+    LIGHT_TEXT,
+    LIGHT_TEXT_MUTED,
+)
 
 try:
     import pyttsx3
@@ -27,15 +41,17 @@ except Exception:
 
 class ChatPanel(ctk.CTkFrame):
     def __init__(self, master: ctk.CTk, **kwargs):
-        super().__init__(master, corner_radius=12, **kwargs)
+        super().__init__(master, corner_radius=CORNER_RADIUS, **kwargs)
         self.history: List[Dict[str, str]] = load_history()
         self.ai_client = AIClient()
         # Telemetry counters
-        import time
         self._msg_count = 0
         self._char_count = 0
         self._start_time = time.time()
         self._pending_template: str | None = None
+        self._pending_template_name: str | None = None
+        self._system_instruction: str | None = None
+        self._template_sticky: bool = False
         self._sidebar: object = None
         # Extended metrics
         self._response_times: List[float] = []
@@ -45,14 +61,41 @@ class ChatPanel(ctk.CTkFrame):
         self._tts_engine = None
 
         # Layout configuration – use pack for simplicity.
-        self.message_frame = ctk.CTkScrollableFrame(self)
-        self.message_frame.pack(fill="both", expand=True, padx=8, pady=8)
+        self.message_frame = ctk.CTkScrollableFrame(
+            self,
+            fg_color="transparent",
+            corner_radius=0,
+        )
+        self.message_frame.pack(fill="both", expand=True, padx=8, pady=(8, 4))
+
+        # Active template indicator.
+        self._template_label = ctk.CTkLabel(
+            self,
+            text="",
+            fg_color="transparent",
+            font=ctk.CTkFont(size=11),
+            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+            anchor="w",
+        )
+        self._template_label.pack(fill="x", padx=12, pady=(0, 2))
 
         # Input entry and Send button.
-        self.entry = ctk.CTkEntry(self, placeholder_text="Type a message…")
-        self.entry.pack(fill="x", side="left", expand=True, padx=8, pady=(0, 8))
-        self.send_btn = ctk.CTkButton(self, text="Send", command=self._on_send)
-        self.send_btn.pack(fill="x", side="right", padx=(0, 8), pady=(0, 8))
+        self.input_bar = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
+        self.input_bar.pack(fill="x", padx=10, pady=(2, 10))
+        self.entry = ctk.CTkEntry(
+            self.input_bar,
+            height=36,
+            placeholder_text="Message ThinkWell",
+        )
+        self.entry.pack(fill="x", side="left", expand=True)
+        self.send_btn = ctk.CTkButton(
+            self.input_bar,
+            text="Send",
+            width=88,
+            height=36,
+            command=self._on_send,
+        )
+        self.send_btn.pack(side="right", padx=(8, 0))
         if hasattr(self.entry, "bind"):
             # Standard Return for Windows/Linux
             self.entry.bind("<Return>", lambda e: self._on_send())
@@ -67,10 +110,43 @@ class ChatPanel(ctk.CTkFrame):
     def set_pending_template(self, tmpl: str | None):
         """Set a template string that will be prepended to the next user message."""
         self._pending_template = tmpl
+        self._pending_template_name = None
+        self._system_instruction = None
+        self._update_template_indicator()
+
+    def set_template(
+        self,
+        name: str | None,
+        prefix: str | None,
+        system: str | None = None,
+        *,
+        sticky: bool = False,
+    ):
+        """Configure an active prompt template with optional system instruction."""
+        self._pending_template_name = name
+        self._pending_template = prefix
+        self._system_instruction = system or None
+        self._template_sticky = sticky
+        self._update_template_indicator()
+
+    def set_template_sticky(self, sticky: bool):
+        """Toggle whether the active template persists across messages."""
+        self._template_sticky = sticky
+        self._update_template_indicator()
+
+    def _update_template_indicator(self):
+        if self._pending_template_name:
+            suffix = " (active)" if self._template_sticky else " (next message)"
+            self._template_label.configure(
+                text=f"Template: {self._pending_template_name}{suffix}"
+            )
+        elif self._pending_template:
+            self._template_label.configure(text="Template armed (next message)")
+        else:
+            self._template_label.configure(text="")
 
     def reset_telemetry(self):
         """Reset message/character counters and session timer."""
-        import time
         self._msg_count = 0
         self._char_count = 0
         self._start_time = time.time()
@@ -116,7 +192,6 @@ class ChatPanel(ctk.CTkFrame):
         Includes extended metrics: average response time and error count.
         """
         if self._sidebar and hasattr(self._sidebar, "update_telemetry"):
-            import time
             elapsed = int(time.time() - self._start_time)
             avg_resp = sum(self._response_times) / len(self._response_times) if self._response_times else 0.0
             self._sidebar.update_telemetry(
@@ -132,9 +207,12 @@ class ChatPanel(ctk.CTkFrame):
         kw = keyword.lower()
         for widget in self.message_frame.winfo_children():
             try:
-                txt = widget.cget("text").lower()
+                txt = getattr(widget, "_search_text", "")
+                if not txt and hasattr(widget, "cget"):
+                    txt = widget.cget("text")
+                txt = txt.lower()
                 if kw in txt:
-                    widget.pack(fill="x", pady=4, padx=12)
+                    widget.pack(fill="x", pady=5, padx=12)
                 else:
                     widget.pack_forget()
             except Exception:
@@ -142,19 +220,30 @@ class ChatPanel(ctk.CTkFrame):
 
     def _add_message(self, role: str, content: str):
         """Add a bubble to the UI and update telemetry."""
-        align = "e" if role == "user" else "w"
-        # Use transparent background so the CustomTkinter theme colors apply.
-        bubble = ctk.CTkLabel(
-            self.message_frame,
+        is_user = role == "user"
+        side = "right" if is_user else "left"
+        bubble_fg = [LIGHT_PRIMARY, DARK_PRIMARY] if is_user else [
+            LIGHT_SURFACE_BOTTOM,
+            DARK_SURFACE_ELEVATED,
+        ]
+        bubble_text = ["#FFFFFF", "#000000"] if is_user else [LIGHT_TEXT, DARK_TEXT]
+
+        row = ctk.CTkFrame(self.message_frame, fg_color="transparent", corner_radius=0)
+        row._search_text = content
+        row.pack(fill="x", pady=5, padx=12)
+        bubble = ctk.CTkFrame(row, corner_radius=16, fg_color=bubble_fg)
+        ctk.CTkLabel(
+            bubble,
             text=content,
-            wraplength=600,
-            corner_radius=12,
+            wraplength=560,
             fg_color="transparent",
-            text_color=None,
-        )
-        bubble.pack(fill="x", pady=4, padx=12, anchor=align)
+            text_color=bubble_text,
+            justify="left",
+            anchor="w",
+        ).pack(padx=14, pady=10)
+        bubble.pack(side=side)
         if hasattr(self.message_frame, "_children"):
-            self.message_frame._children.append(bubble)
+            self.message_frame._children.append(row)
         add_message({"role": role, "content": content})
         self._msg_count += 1
         self._char_count += len(content)
@@ -162,7 +251,8 @@ class ChatPanel(ctk.CTkFrame):
         # Record telemetry to persistent store.
         record_telemetry(self._msg_count, self._char_count)
         # Optionally play TTS for the assistant reply.
-        self._maybe_play_tts(content)
+        if role == "assistant":
+            self._maybe_play_tts(content)
         # Auto‑scroll.
         if hasattr(self.message_frame, "update_idletasks"):
             self.message_frame.update_idletasks()
@@ -179,7 +269,6 @@ class ChatPanel(ctk.CTkFrame):
         Updates telemetry, records response time, adds the message to the UI,
         appends to history, and re‑enables the Send button.
         """
-        import time
         # Compute elapsed time since the request was dispatched.
         start = getattr(self, "_last_query_start", time.time())
         duration = time.time() - start
@@ -188,46 +277,54 @@ class ChatPanel(ctk.CTkFrame):
         self._add_message("assistant", reply)
         self.history.append({"role": "assistant", "content": reply})
         self.send_btn.configure(state="normal")
-        # If the reply is an error, surface a desktop notification.
-        if reply.startswith("[Gemini Error:"):
-            try:
-                from claude import tool  # type: ignore
-                # Send a concise notification (no markdown).
-                tool("PushNotification", {"message": reply, "status": "error"})
-            except Exception:
-                # Fallback: print to console if the tool import fails.
-                print("Notification error:", reply)
+        # If the reply is an error, log it.
+        if reply.startswith("[Gemini Error:") or reply.startswith("[Error:"):
+            print("AI error:", reply)
         # Update sidebar telemetry to reflect the new metrics.
         self._update_sidebar_telemetry()
 
-    def _on_send(self):
-        user_text = self.entry.get().strip()
+    def submit_message(self, user_text: str, *, apply_template: bool = True):
+        """Unified entry point for all user messages (Send, paste, voice, attach)."""
+        user_text = user_text.strip()
         if not user_text:
             return
-        if self._pending_template:
+
+        system_instruction: Optional[str] = None
+        if apply_template and self._pending_template:
             user_text = f"{self._pending_template}\n{user_text}"
-            self._pending_template = None
-        self.entry.delete(0, ctk.END)
+            system_instruction = self._system_instruction
+            if not self._template_sticky:
+                self._pending_template = None
+                self._pending_template_name = None
+                self._system_instruction = None
+                self._update_template_indicator()
+
         self._add_message("user", user_text)
         self.history.append({"role": "user", "content": user_text})
         self.send_btn.configure(state="disabled")
-        # Record the start time for latency measurement.
-        import time, threading, copy
         self._last_query_start = time.time()
-        # Copy the conversation history to avoid race‑conditions while the request runs.
         history_snapshot = copy.deepcopy(self.history)
+        sys_inst = system_instruction
+
         def _worker():
             try:
-                reply = asyncio.run(self.ai_client.chat(history_snapshot))
+                reply = asyncio.run(
+                    self.ai_client.chat(history_snapshot, system_instruction=sys_inst)
+                )
             except Exception as exc:
                 reply = f"[Error: {exc}]"
                 self._error_count += 1
-            # Schedule UI updates on the main thread.
             self.after(0, lambda: self._handle_reply(reply))
+
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _on_send(self):
+        user_text = self.entry.get()
+        self.entry.delete(0, ctk.END)
+        self.submit_message(user_text)
 
     async def _fetch_reply(self):
+        """Legacy async helper – delegates to submit_message for the last user turn."""
         import time
         start = time.time()
         try:

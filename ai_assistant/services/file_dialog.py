@@ -47,8 +47,10 @@ def open_file(title: str = "Open File", filetypes: list = None) -> pathlib.Path 
             return pathlib.Path(url.path())
         return None
     else:
-        # Use the standard tkinter dialog (always available).
-        return pathlib.Path(filedialog.askopenfilename(title=title, filetypes=filetypes) or "")
+        filename = filedialog.askopenfilename(title=title, filetypes=filetypes)
+        if not filename:
+            return None
+        return pathlib.Path(filename)
 
 
 def save_file(title: str = "Save File", defaultextension: str = ".txt", filetypes: list = None) -> pathlib.Path | None:
@@ -69,4 +71,9 @@ def save_file(title: str = "Save File", defaultextension: str = ".txt", filetype
             return pathlib.Path(url.path())
         return None
     else:
-        return pathlib.Path(filedialog.asksaveasfilename(title=title, defaultextension=defaultextension, filetypes=filetypes) or "")
+        filename = filedialog.asksaveasfilename(
+            title=title, defaultextension=defaultextension, filetypes=filetypes
+        )
+        if not filename:
+            return None
+        return pathlib.Path(filename)

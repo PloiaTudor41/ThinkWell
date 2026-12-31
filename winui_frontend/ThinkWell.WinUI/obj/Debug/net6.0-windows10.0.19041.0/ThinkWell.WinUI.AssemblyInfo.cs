@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ThinkWell.WinUI")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1b2c6d4b27271bc016d91d9b15c87d3bcb319b76")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
 [assembly: System.Reflection.AssemblyProductAttribute("ThinkWell.WinUI")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ThinkWell.WinUI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

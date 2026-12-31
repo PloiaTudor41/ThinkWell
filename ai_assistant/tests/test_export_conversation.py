@@ -6,7 +6,7 @@ import pytest
 import customtkinter as ctk
 from pathlib import Path
 
-from ai_assistant.gui.chat_panel import ChatPanel
+from ai_assistant.gui.view.chat_panel import ChatPanel
 
 def test_export_creates_file(tmp_path, monkeypatch):
     # Set up a temporary data directory to avoid polluting repo
