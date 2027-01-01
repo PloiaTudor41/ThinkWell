@@ -1,5 +1,5 @@
 import customtkinter as ctk
-from datetime import datetime
+from datetime import datetime, timezone
 from ai_assistant.services.telemetry_service import get_daily_stats
 
 class AnalyticsPanel(ctk.CTkToplevel):
@@ -29,7 +29,7 @@ class AnalyticsPanel(ctk.CTkToplevel):
         self.refresh_btn.pack(fill="x", padx=20, pady=10)
 
     def _refresh(self):
-        today = datetime.utcnow().strftime("%Y-%m-%d")
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         stats = get_daily_stats(today)
         msgs = stats.get("messages", 0)
         chars = stats.get("chars", 0)

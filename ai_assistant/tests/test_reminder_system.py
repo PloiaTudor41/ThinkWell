@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from ..features.reminder_system import reminder_manager
 
@@ -14,7 +14,7 @@ def test_add_and_remove_reminder(tmp_path):
         reminder_manager._save()
 
         # Add a reminder 1 minute in the future.
-        future = datetime.utcnow() + timedelta(minutes=1)
+        future = datetime.now(timezone.utc) + timedelta(minutes=1)
         rid = reminder_manager.add_reminder("Test reminder", future)
         assert isinstance(rid, str)
         assert len(reminder_manager.get_all()) == 1

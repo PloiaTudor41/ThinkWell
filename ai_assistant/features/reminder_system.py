@@ -1,7 +1,7 @@
 import os
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 from collections import defaultdict
 import time
@@ -417,11 +417,14 @@ class ReminderManager:
         The method does **not** delete the reminders; callers can decide whether
         to keep or purge them after handling.
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         due = []
         for r in self._reminders:
             try:
                 remind_time = datetime.fromisoformat(r["remind_at"])
+                if remind_time.tzinfo is None:
+                    # Naive timestamps are stored in local time.
+                    remind_time = remind_time.astimezone()
                 if remind_time <= now:
                     due.append(r)
             except Exception:

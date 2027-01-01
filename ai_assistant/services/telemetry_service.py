@@ -1,6 +1,6 @@
 import json
 import pathlib
-from datetime import datetime
+from datetime import datetime, timezone
 
 # Simple JSON‑based telemetry persistence (one file per day).
 _TELEMETRY_FILE = pathlib.Path(__file__).resolve().parents[2] / "data" / "telemetry.json"
@@ -24,7 +24,7 @@ def record(messages: int, chars: int) -> None:
 
     The JSON structure is ``{"YYYY-MM-DD": {"messages": int, "chars": int}}``.
     """
-    today = datetime.utcnow().strftime("%Y-%m-%d")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     data = _load_data()
     entry = data.get(today, {"messages": 0, "chars": 0})
     entry["messages"] += messages
@@ -35,6 +35,6 @@ def record(messages: int, chars: int) -> None:
 def get_daily_stats(date_str: str | None = None) -> dict:
     """Return telemetry for the given ISO date (default: today)."""
     if date_str is None:
-        date_str = datetime.utcnow().strftime("%Y-%m-%d")
+        date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     data = _load_data()
     return data.get(date_str, {"messages": 0, "chars": 0})

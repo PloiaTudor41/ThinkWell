@@ -775,6 +775,12 @@ class SideBar(ctk.CTkFrame):
             print(f"Failed to load reminders: {e}")
             reminders = []
 
+        # Task manager instance used to resolve reminders linked to tasks.
+        try:
+            task_manager = TaskManager()
+        except Exception:
+            task_manager = None
+
         for idx, reminder in enumerate(reminders):
             msg = reminder.get("message", "")
             remind_at = reminder.get("remind_at", "")

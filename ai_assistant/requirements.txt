@@ -3,3 +3,4 @@ openai>=1.12.0
 python-dotenv==1.0.0
 google-genai>=1.0.0  # Google Gemini support (modern SDK)
 google-generativeai>=0.4.0  # legacy fallback – can be removed once google-genai is standard
+defusedxml>=0.7.1  # safe XML parsing for task import

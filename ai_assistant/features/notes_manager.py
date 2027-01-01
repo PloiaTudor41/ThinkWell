@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -44,7 +44,7 @@ class NotesManager:
             "title": title.strip(),
             "content": content.strip(),
             "tags": tags or [],
-            "created_at": datetime.utcnow().isoformat() + "Z",
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
             "updated_at": None  # Will be set when note is updated
         }
         self.notes.append(note)
@@ -91,7 +91,7 @@ class NotesManager:
         if tags is not None:
             note["tags"] = tags
 
-        note["updated_at"] = datetime.utcnow().isoformat() + "Z"
+        note["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
         self._save()
         return True
 
