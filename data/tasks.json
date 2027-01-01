@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Test task",
+    "description": "This is a test task",
+    "completed": false,
+    "created_at": "2026-10-12T04:40:10.150892Z",
+    "estimated_time": 60,
+    "actual_time": 30,
+    "start_time": "2026-10-12T04:40:10.150849Z",
+    "end_time": "2026-10-12T05:10:10.150863Z",
+    "time_entries": [
+      {
+        "start": "2026-10-12T04:10:10.150875Z",
+        "end": "2026-10-12T04:40:10.150883Z",
+        "description": "Worked on the task"
+      }
+    ],
+    "subtasks": [
+      {
+        "title": "Subtask",
+        "description": "A subtask",
+        "completed": false,
+        "created_at": "2026-10-12T04:40:10.151258Z",
+        "estimated_time": 30,
+        "actual_time": 15
+      }
+    ]
+  }
+]

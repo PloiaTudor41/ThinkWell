@@ -63,3 +63,4 @@ class GradientBackground(ctk.CTkFrame):
 
     def refresh(self) -> None:
         self._redraw()
+ 

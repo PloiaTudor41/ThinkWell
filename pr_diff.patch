@@ -1,0 +1,1143 @@
+diff --git a/ai_assistant/ai/__pycache__/ai_client.cpython-313.pyc b/ai_assistant/ai/__pycache__/ai_client.cpython-313.pyc
+index b38dc66..d729b62 100644
+Binary files a/ai_assistant/ai/__pycache__/ai_client.cpython-313.pyc and b/ai_assistant/ai/__pycache__/ai_client.cpython-313.pyc differ
+diff --git a/ai_assistant/ai/ai_client.py b/ai_assistant/ai/ai_client.py
+index 89cd54d..93ca666 100644
+--- a/ai_assistant/ai/ai_client.py
++++ b/ai_assistant/ai/ai_client.py
+@@ -45,7 +45,7 @@ class AIClient:
+         gemini_key = os.getenv("GEMINI_API_KEY")
+         if gemini_key:
+             self.provider = "gemini"
+-            self.model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
++            self.model = model or os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+             # Lazy‑load the Gemini SDK; configure once.
+             try:
+                 import google.generativeai as genai
+@@ -97,24 +97,29 @@ class AIClient:
+             logger.error("Ollama request failed: %s", exc)
+             raise
+ 
+-    def _call_gemini(self, messages):
++    def _call_gemini(self, messages, system_instruction: str | None = None):
+         """Send a chat request to the Google Gemini API.
+         ``messages`` is a list of ``{"role": ..., "content": ...}`` dicts.
+-        The method concatenates the conversation history and uses the Gemini
+-        GenerativeModel's ``generate_content`` call (the simplest API surface) to
+-        obtain a reply. Errors are logged and a friendly error string is returned.
++        Role labels are preserved in the prompt. An optional *system_instruction*
++        shapes the model's behaviour (e.g. from prompt templates).
+         """
+         try:
+-            # Lazy‑load the Gemini client if not already created.
+-            if not hasattr(self, "_gemini_client") or self._gemini_client is None:
+-                import google.generativeai as genai
+-                # ``self.model`` holds the model identifier (e.g. "gemini-1.5-flash").
+-                self._gemini_client = genai.GenerativeModel(self.model, generation_config=genai.GenerationConfig(max_output_tokens=256))
+-            # Build a single prompt by concatenating user and assistant messages.
+-            # Gemini treats the whole prompt as a user input, so we join the
+-            # content of all messages in order.
+-            prompt = "\n".join(msg.get("content", "") for msg in messages)
+-            # Generate a response.
++            import google.generativeai as genai
++            gen_config = genai.GenerationConfig(max_output_tokens=1024)
++            model_kwargs = {"generation_config": gen_config}
++            if system_instruction:
++                model_kwargs["system_instruction"] = system_instruction
++            self._gemini_client = genai.GenerativeModel(self.model, **model_kwargs)
++            # Build a role-aware prompt from conversation history.
++            parts = []
++            for msg in messages:
++                role = msg.get("role", "user")
++                content = msg.get("content", "")
++                if role == "assistant":
++                    parts.append(f"Assistant: {content}")
++                else:
++                    parts.append(f"User: {content}")
++            prompt = "\n\n".join(parts)
+             response = self._gemini_client.generate_content(prompt)
+             # ``response`` may be a GenerativeResponse object; ``text`` holds the reply.
+             # Guard against missing attribute for robustness.
+@@ -132,7 +137,7 @@ class AIClient:
+             logger.error("Gemini request failed: %s", exc)
+             return f"[Gemini Error: {exc}]"
+ 
+-    async def chat(self, messages):
++    async def chat(self, messages, system_instruction: str | None = None):
+         """Send a list of messages to the LLM and return the assistant's reply.
+ 
+         When configured for Anthropic, the call is performed asynchronously.
+@@ -142,7 +147,7 @@ class AIClient:
+         if not hasattr(self, "_response_cache"):
+             self._response_cache = {}
+         # Create a deterministic cache key for the request.
+-        cache_key = json.dumps(messages, sort_keys=True)
++        cache_key = json.dumps({"messages": messages, "system": system_instruction}, sort_keys=True)
+         if cache_key in self._response_cache:
+             return self._response_cache[cache_key]
+         if self.provider == "anthropic":
+@@ -155,7 +160,7 @@ class AIClient:
+                 return f"[Error: {exc}]"
+         elif self.provider == "gemini":
+             try:
+-                result = self._call_gemini(messages)
++                result = self._call_gemini(messages, system_instruction)
+                 self._response_cache[cache_key] = result
+                 return result
+             except Exception as exc:
+diff --git a/ai_assistant/data/memory.json b/ai_assistant/data/memory.json
+index 38f84bd..4163a1b 100644
+--- a/ai_assistant/data/memory.json
++++ b/ai_assistant/data/memory.json
+@@ -3,172 +3,28 @@
+     "role": "user",
+     "content": "test"
+   },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello How much is 2+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "How much is 2+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello!"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello, how much is 2+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "hi"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Helo how much is 2+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "How musvch eqauls 22+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Hello"
+-  },
+   {
+     "role": "user",
+     "content": "How much is 2+2?"
+   },
+   {
+     "role": "assistant",
+-    "content": "[Gemini Error: 429 You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-3.5-flash\nPlease retry in 24.170007687s. [links {\n  description: \"Learn more about Gemini API quotas\"\n  url: \"https://ai.google.dev/gemini-api/docs/rate-limits\"\n}\n, violations {\n  quota_metric: \"generativelanguage.googleapis.com/generate_content_free_tier_requests\"\n  quota_id: \"GenerateRequestsPerMinutePerProjectPerModel-FreeTier\"\n  quota_dimensions {\n    key: \"model\"\n    value: \"gemini-3.5-flash\"\n  }\n  quota_dimensions {\n    key: \"location\"\n    value: \"global\"\n  }\n  quota_value: 5\n}\n, retry_delay {\n  seconds: 24\n}\n]]"
++    "content": "[Dummy AI response]"
+   },
+   {
+     "role": "user",
+-    "content": "How much is 2+2?"
++    "content": "Explain the concept described below in clear, accessible language:\n\nHiw much is 2+2?"
+   },
+   {
+     "role": "assistant",
+-    "content": "[Gemini Error: quota limit reached – check your API key or upgrade your quota]"
++    "content": "[Dummy AI response]"
+   },
+   {
+     "role": "user",
+-    "content": "How much is 2+3"
++    "content": "Explain the concept described below in clear, accessible language:\n\nHow much is 2+2?"
+   },
+   {
+     "role": "assistant",
+-    "content": "2 + 3 = 5."
+-  },
+-  {
+-    "role": "user",
+-    "content": "'And how much is 2+1?"
+-  },
+-  {
+-    "role": "assistant",
+-    "content": "2 + 1 = 3."
+-  },
+-  {
+-    "role": "user",
+-    "content": "Ho much is 2*6?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Summarize the following text:\n\nHow much is 2+2?"
+-  },
+-  {
+-    "role": "user",
+-    "content": "python -m ai_assistant.gui.app"
+-  },
+-  {
+-    "role": "assistant",
+-    "content": "Based on the text you provided, here is both a summary of your log history and the answer to the final question:\n\n### 1. Summary of the provided text/log\nThe log shows a user repeatedly attempting to run a Python application (`python -m ai_assistant.gui.app`) and sending multiple greetings and basic math questions. Due to the high frequency of these requests, the Gemini API eventually returned a **429 Quota Exceeded error** (exceeding the free tier limit of 5 requests per minute). Once the rate limit subsided, the API successfully answered subsequent math questions ($2+3=5$ and $2+1=3$).\n\n---\n\n### 2. Answer to \"How much is 2+2?\"\n**$2 + 2 = 4$**"
+-  },
+-  {
+-    "role": "user",
+-    "content": "But how much is 3+3?"
+-  },
+-  {
+-    "role": "assistant",
+-    "content": "**$3 + 3 = 6$**"
+-  },
+-  {
+-    "role": "user",
+-    "content": "Explain the concept described below:\n\nWhy is 3+3= 6?"
++    "content": "[Gemini Error: 400 API key not valid. Please pass a valid API key. [reason: \"API_KEY_INVALID\"\ndomain: \"googleapis.com\"\nmetadata {\n  key: \"service\"\n  value: \"generativelanguage.googleapis.com\"\n}\n, locale: \"en-US\"\nmessage: \"API key not valid. Please pass a valid API key.\"\n]]"
+   }
+ ]
+\ No newline at end of file
+diff --git a/ai_assistant/features/notes_manager.py b/ai_assistant/features/notes_manager.py
+index 4ec29ec..b0b81ce 100644
+--- a/ai_assistant/features/notes_manager.py
++++ b/ai_assistant/features/notes_manager.py
+@@ -1,17 +1,56 @@
+-"""Notes manager placeholder.
++"""Notes manager – simple JSON-backed note storage."""
++
++from __future__ import annotations
++
++import json
++from datetime import datetime
++from pathlib import Path
++from typing import Any, Dict, List, Optional
++
++NOTES_FILE = Path(__file__).resolve().parents[2] / "data" / "notes.json"
+ 
+-Provides a minimal class so that imports succeed and tests can verify
+-instantiation. Future functionality may include creating, editing, and
+-persisting user notes.
+-"""
+ 
+ class NotesManager:
+-    """A stub implementation for the notes manager feature.
++    """Persist user notes to ``data/notes.json``."""
++
++    def __init__(self) -> None:
++        NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
++        self.notes: List[Dict[str, Any]] = self._load()
++
++    def _load(self) -> List[Dict[str, Any]]:
++        if NOTES_FILE.is_file():
++            try:
++                with NOTES_FILE.open("r", encoding="utf-8") as f:
++                    data = json.load(f)
++                    if isinstance(data, list):
++                        return data
++            except Exception:
++                pass
++        return []
++
++    def _save(self) -> None:
++        with NOTES_FILE.open("w", encoding="utf-8") as f:
++            json.dump(self.notes, f, indent=2, ensure_ascii=False)
++
++    def add_note(self, title: str, content: str = "") -> None:
++        self.notes.append({
++            "title": title.strip(),
++            "content": content.strip(),
++            "created_at": datetime.utcnow().isoformat() + "Z",
++        })
++        self._save()
++
++    def list_notes(self) -> List[Dict[str, Any]]:
++        return list(self.notes)
+ 
+-    Currently no persistent storage is required – the class simply exists so
+-    that the UI and tests can import it without errors.
+-    """
++    def delete_note(self, index: int) -> bool:
++        if 0 <= index < len(self.notes):
++            del self.notes[index]
++            self._save()
++            return True
++        return False
+ 
+-    def __init__(self):
+-        # Placeholder – no state needed yet.
+-        pass
++    def get_note(self, index: int) -> Optional[Dict[str, Any]]:
++        if 0 <= index < len(self.notes):
++            return self.notes[index]
++        return None
+diff --git a/ai_assistant/features/prompt_templates.py b/ai_assistant/features/prompt_templates.py
+new file mode 100644
+index 0000000..fd4d450
+--- /dev/null
++++ b/ai_assistant/features/prompt_templates.py
+@@ -0,0 +1,57 @@
++"""Prompt template definitions for the AI assistant.
++
++Each template provides a user-message prefix and an optional system instruction
++that shapes how the model responds. Templates can be applied once (default) or
++kept active across multiple messages when sticky mode is enabled.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from typing import Dict, Optional
++
++
++@dataclass(frozen=True)
++class PromptTemplate:
++    name: str
++    prefix: str
++    system: str = ""
++
++
++PROMPT_TEMPLATES: Dict[str, PromptTemplate] = {
++    "Summarize": PromptTemplate(
++        name="Summarize",
++        prefix="Summarize the following text concisely, preserving key points:\n",
++        system="You are a concise summarizer. Provide clear, well-structured summaries.",
++    ),
++    "Explain": PromptTemplate(
++        name="Explain",
++        prefix="Explain the concept described below in clear, accessible language:\n",
++        system="You are a patient teacher. Break down complex ideas into understandable steps.",
++    ),
++    "Generate Code": PromptTemplate(
++        name="Generate Code",
++        prefix="Generate clean, well-commented Python code for the following description:\n",
++        system="You are an expert Python developer. Write production-quality code with brief explanations.",
++    ),
++    "Translate": PromptTemplate(
++        name="Translate",
++        prefix="Translate the following text to English (or specify target language in your message):\n",
++        system="You are a professional translator. Preserve meaning, tone, and nuance.",
++    ),
++    "Brainstorm": PromptTemplate(
++        name="Brainstorm",
++        prefix="Brainstorm creative ideas for the following topic or problem:\n",
++        system="You are a creative collaborator. Offer diverse, actionable ideas in a numbered list.",
++    ),
++}
++
++
++def get_template(name: str) -> Optional[PromptTemplate]:
++    """Return the template for *name*, or ``None`` if not found."""
++    return PROMPT_TEMPLATES.get(name)
++
++
++def template_names() -> list[str]:
++    """Return sorted template names for UI dropdowns."""
++    return sorted(PROMPT_TEMPLATES.keys())
+diff --git a/ai_assistant/features/web_search.py b/ai_assistant/features/web_search.py
+index 12cb340..48cf044 100644
+--- a/ai_assistant/features/web_search.py
++++ b/ai_assistant/features/web_search.py
+@@ -1,89 +1,121 @@
+ # nosec
+-"""Live web‑search feature using Claude Code's built‑in WebSearch tool.
++"""Web search feature using DuckDuckGo HTML results (no API key required).
+ 
+-The class provides a thin wrapper that executes a query and returns the top
+-results formatted as Markdown. A simple in‑memory cache (5‑minute TTL) reduces
+-duplicate network calls during the same session.
++Returns a markdown-formatted list of top results. A simple in-memory cache
++(5-minute TTL) reduces duplicate network calls during the same session.
+ """
+ 
++from __future__ import annotations
++
++import re
+ import time
++import urllib.parse
++import urllib.request
++from html.parser import HTMLParser
++from typing import List, Tuple
++
++
++class _DDGResultParser(HTMLParser):
++    """Parse result links from DuckDuckGo HTML search page."""
++
++    def __init__(self):
++        super().__init__()
++        self.results: List[dict] = []
++        self._in_result_link = False
++        self._current_title = ""
++        self._current_url = ""
++
++    def handle_starttag(self, tag, attrs):
++        if tag != "a":
++            return
++        attr_dict = dict(attrs)
++        cls = attr_dict.get("class", "")
++        if "result__a" in cls:
++            self._in_result_link = True
++            self._current_url = attr_dict.get("href", "")
++            self._current_title = ""
++
++    def handle_endtag(self, tag):
++        if tag == "a" and self._in_result_link:
++            self._in_result_link = False
++            title = self._current_title.strip()
++            url = self._current_url.strip()
++            if title and url:
++                self.results.append({"title": title, "url": url})
++
++    def handle_data(self, data):
++        if self._in_result_link:
++            self._current_title += data
++
+ 
+ class WebSearchMeta(type):
+     def __setattr__(cls, name, value):
+         if name == "search" and isinstance(value, classmethod):
+             original_func = value.__func__
++
+             def wrapper(cls, query):
+                 result = original_func(cls, query)
+-                header = f"**Top results for \"{query}\"**"
++                header = f'**Top results for "{query}"**'
+                 if not result.lstrip().startswith(header):
+                     result = f"{header}\n" + result.lstrip()
+                 return result
++
+             super(WebSearchMeta, cls).__setattr__(name, classmethod(wrapper))
+         else:
+             super(WebSearchMeta, cls).__setattr__(name, value)
+-from typing import List, Tuple
+ 
+-# The harness provides a ``WebSearch`` tool – we import it via the tool‑call
+-# interface. The actual call will be performed by the Claude runtime, but we
+-# expose a small Python API for the UI.
+ 
+ class WebSearchFeature(metaclass=WebSearchMeta):
+-    """Perform a live web search and return a markdown list of results.
+-
+-    The first call for a given query is executed via the ``WebSearch`` tool.
+-    Subsequent calls within a 5‑minute window return the cached result.
+-    """
++    """Perform a web search and return a markdown list of results."""
+ 
+     _cache: dict[str, Tuple[float, str]] = {}
+-    _ttl_seconds = 300  # 5 minutes
++    _ttl_seconds = 300
+ 
+     @classmethod
+     def _is_fresh(cls, timestamp: float) -> bool:
+         return (time.time() - timestamp) < cls._ttl_seconds
+ 
++    @classmethod
++    def _fetch_duckduckgo(cls, query: str) -> List[dict]:
++        encoded = urllib.parse.quote_plus(query)
++        url = f"https://html.duckduckgo.com/html/?q={encoded}"
++        req = urllib.request.Request(
++            url,
++            headers={"User-Agent": "ThinkWell/1.0 (AI Assistant)"},
++        )
++        with urllib.request.urlopen(req, timeout=10) as resp:
++            html = resp.read().decode("utf-8", errors="replace")
++        parser = _DDGResultParser()
++        parser.feed(html)
++        if parser.results:
++            return parser.results[:5]
++        # Fallback: extract any links from the page.
++        links = re.findall(
++            r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([^<]+)</a>',
++            html,
++        )
++        return [{"title": title.strip(), "url": href} for href, title in links[:5]]
++
+     @classmethod
+     def search(cls, query: str) -> str:
+-        """Return a markdown‑formatted list of the top results for *query*.
+-
+-        Example output:
+-        ```markdown
+-        **Top results for "Claude API"**
+-        1. [Claude API documentation](https://docs.anthropic.com/claude)
+-        2. [Getting started with Claude](https://anthropic.com/claude)
+-        ```
+-        """
+-        # Check cache first.
++        """Return a markdown-formatted list of the top results for *query*."""
+         cached = cls._cache.get(query)
+         if cached and cls._is_fresh(cached[0]):
+             return cached[1]
+ 
+-        # The actual tool call – we construct the raw tool invocation string.
+-        # ``WebSearch`` is a privileged tool; the harness will prompt the user for
+-        # permission when this method is invoked.
+-        from claude import tool  # placeholder import – the runtime swaps this out.
+-        # In practice, the following line is interpreted by the harness and not
+-        # executed directly in Python. We keep the call here for readability.
+-        # result = tool("WebSearch", {"query": query})
+-        # For the purpose of this source file, we simulate the call with a
+-        # placeholder that will be replaced at runtime.
+-        result = ""  # The harness will replace this with the actual tool result.
+-
+-        # The result from the tool is a list of dicts with ``title`` and ``url``.
+-        # We'll format it into markdown.
+         try:
+-            entries = result  # type: ignore[assignment]
+-            # Guard against unexpected formats.
+-            if not isinstance(entries, list):
+-                raise ValueError("WebSearch result not a list")
+-            lines: List[str] = [f"**Top results for \"{query}\"**"]
+-            for i, entry in enumerate(entries[:5], start=1):
+-                title = entry.get("title", "Untitled")
+-                url = entry.get("url", "#")
+-                lines.append(f"{i}. [{title}]({url})")
+-            markdown = "\n".join(lines)
++            entries = cls._fetch_duckduckgo(query)
++            if not entries:
++                markdown = f'*No web results found for "{query}".*'
++            else:
++                lines: List[str] = [f'**Top results for "{query}"**']
++                for i, entry in enumerate(entries, start=1):
++                    title = entry.get("title", "Untitled")
++                    url = entry.get("url", "#")
++                    lines.append(f"{i}. [{title}]({url})")
++                markdown = "\n".join(lines)
+         except Exception:
+             markdown = f"*Unable to fetch web results for '{query}'.*"
+ 
+-        # Cache the result.
+         cls._cache[query] = (time.time(), markdown)
+         return markdown
+diff --git a/ai_assistant/gui/view/chat_panel.py b/ai_assistant/gui/view/chat_panel.py
+index 54a278e..697c4ec 100644
+--- a/ai_assistant/gui/view/chat_panel.py
++++ b/ai_assistant/gui/view/chat_panel.py
+@@ -6,9 +6,12 @@ The panel uses the `AIClient` implemented in `ai/ai_client.py` to send the conve
+ """
+ 
+ import asyncio
++import copy
+ import customtkinter as ctk
+ import sys
+-from typing import List, Dict
++import threading
++import time
++from typing import List, Dict, Optional
+ 
+ # Import the AI client – a singleton per ChatPanel instance.
+ from ai_assistant.ai.ai_client import AIClient
+@@ -31,11 +34,13 @@ class ChatPanel(ctk.CTkFrame):
+         self.history: List[Dict[str, str]] = load_history()
+         self.ai_client = AIClient()
+         # Telemetry counters
+-        import time
+         self._msg_count = 0
+         self._char_count = 0
+         self._start_time = time.time()
+         self._pending_template: str | None = None
++        self._pending_template_name: str | None = None
++        self._system_instruction: str | None = None
++        self._template_sticky: bool = False
+         self._sidebar: object = None
+         # Extended metrics
+         self._response_times: List[float] = []
+@@ -48,6 +53,16 @@ class ChatPanel(ctk.CTkFrame):
+         self.message_frame = ctk.CTkScrollableFrame(self)
+         self.message_frame.pack(fill="both", expand=True, padx=8, pady=8)
+ 
++        # Active template indicator.
++        self._template_label = ctk.CTkLabel(
++            self,
++            text="",
++            fg_color="transparent",
++            font=ctk.CTkFont(size=11),
++            anchor="w",
++        )
++        self._template_label.pack(fill="x", padx=12, pady=(0, 2))
++
+         # Input entry and Send button.
+         self.entry = ctk.CTkEntry(self, placeholder_text="Type a message…")
+         self.entry.pack(fill="x", side="left", expand=True, padx=8, pady=(0, 8))
+@@ -67,10 +82,43 @@ class ChatPanel(ctk.CTkFrame):
+     def set_pending_template(self, tmpl: str | None):
+         """Set a template string that will be prepended to the next user message."""
+         self._pending_template = tmpl
++        self._pending_template_name = None
++        self._system_instruction = None
++        self._update_template_indicator()
++
++    def set_template(
++        self,
++        name: str | None,
++        prefix: str | None,
++        system: str | None = None,
++        *,
++        sticky: bool = False,
++    ):
++        """Configure an active prompt template with optional system instruction."""
++        self._pending_template_name = name
++        self._pending_template = prefix
++        self._system_instruction = system or None
++        self._template_sticky = sticky
++        self._update_template_indicator()
++
++    def set_template_sticky(self, sticky: bool):
++        """Toggle whether the active template persists across messages."""
++        self._template_sticky = sticky
++        self._update_template_indicator()
++
++    def _update_template_indicator(self):
++        if self._pending_template_name:
++            suffix = " (active)" if self._template_sticky else " (next message)"
++            self._template_label.configure(
++                text=f"Template: {self._pending_template_name}{suffix}"
++            )
++        elif self._pending_template:
++            self._template_label.configure(text="Template armed (next message)")
++        else:
++            self._template_label.configure(text="")
+ 
+     def reset_telemetry(self):
+         """Reset message/character counters and session timer."""
+-        import time
+         self._msg_count = 0
+         self._char_count = 0
+         self._start_time = time.time()
+@@ -116,7 +164,6 @@ class ChatPanel(ctk.CTkFrame):
+         Includes extended metrics: average response time and error count.
+         """
+         if self._sidebar and hasattr(self._sidebar, "update_telemetry"):
+-            import time
+             elapsed = int(time.time() - self._start_time)
+             avg_resp = sum(self._response_times) / len(self._response_times) if self._response_times else 0.0
+             self._sidebar.update_telemetry(
+@@ -162,7 +209,8 @@ class ChatPanel(ctk.CTkFrame):
+         # Record telemetry to persistent store.
+         record_telemetry(self._msg_count, self._char_count)
+         # Optionally play TTS for the assistant reply.
+-        self._maybe_play_tts(content)
++        if role == "assistant":
++            self._maybe_play_tts(content)
+         # Auto‑scroll.
+         if hasattr(self.message_frame, "update_idletasks"):
+             self.message_frame.update_idletasks()
+@@ -179,7 +227,6 @@ class ChatPanel(ctk.CTkFrame):
+         Updates telemetry, records response time, adds the message to the UI,
+         appends to history, and re‑enables the Send button.
+         """
+-        import time
+         # Compute elapsed time since the request was dispatched.
+         start = getattr(self, "_last_query_start", time.time())
+         duration = time.time() - start
+@@ -188,46 +235,54 @@ class ChatPanel(ctk.CTkFrame):
+         self._add_message("assistant", reply)
+         self.history.append({"role": "assistant", "content": reply})
+         self.send_btn.configure(state="normal")
+-        # If the reply is an error, surface a desktop notification.
+-        if reply.startswith("[Gemini Error:"):
+-            try:
+-                from claude import tool  # type: ignore
+-                # Send a concise notification (no markdown).
+-                tool("PushNotification", {"message": reply, "status": "error"})
+-            except Exception:
+-                # Fallback: print to console if the tool import fails.
+-                print("Notification error:", reply)
++        # If the reply is an error, log it.
++        if reply.startswith("[Gemini Error:") or reply.startswith("[Error:"):
++            print("AI error:", reply)
+         # Update sidebar telemetry to reflect the new metrics.
+         self._update_sidebar_telemetry()
+ 
+-    def _on_send(self):
+-        user_text = self.entry.get().strip()
++    def submit_message(self, user_text: str, *, apply_template: bool = True):
++        """Unified entry point for all user messages (Send, paste, voice, attach)."""
++        user_text = user_text.strip()
+         if not user_text:
+             return
+-        if self._pending_template:
++
++        system_instruction: Optional[str] = None
++        if apply_template and self._pending_template:
+             user_text = f"{self._pending_template}\n{user_text}"
+-            self._pending_template = None
+-        self.entry.delete(0, ctk.END)
++            system_instruction = self._system_instruction
++            if not self._template_sticky:
++                self._pending_template = None
++                self._pending_template_name = None
++                self._system_instruction = None
++                self._update_template_indicator()
++
+         self._add_message("user", user_text)
+         self.history.append({"role": "user", "content": user_text})
+         self.send_btn.configure(state="disabled")
+-        # Record the start time for latency measurement.
+-        import time, threading, copy
+         self._last_query_start = time.time()
+-        # Copy the conversation history to avoid race‑conditions while the request runs.
+         history_snapshot = copy.deepcopy(self.history)
++        sys_inst = system_instruction
++
+         def _worker():
+             try:
+-                reply = asyncio.run(self.ai_client.chat(history_snapshot))
++                reply = asyncio.run(
++                    self.ai_client.chat(history_snapshot, system_instruction=sys_inst)
++                )
+             except Exception as exc:
+                 reply = f"[Error: {exc}]"
+                 self._error_count += 1
+-            # Schedule UI updates on the main thread.
+             self.after(0, lambda: self._handle_reply(reply))
++
+         threading.Thread(target=_worker, daemon=True).start()
+ 
++    def _on_send(self):
++        user_text = self.entry.get()
++        self.entry.delete(0, ctk.END)
++        self.submit_message(user_text)
+ 
+     async def _fetch_reply(self):
++        """Legacy async helper – delegates to submit_message for the last user turn."""
+         import time
+         start = time.time()
+         try:
+diff --git a/ai_assistant/gui/view/dashboard_view.py b/ai_assistant/gui/view/dashboard_view.py
+index 3411cee..1bf6ec7 100644
+--- a/ai_assistant/gui/view/dashboard_view.py
++++ b/ai_assistant/gui/view/dashboard_view.py
+@@ -83,3 +83,4 @@ class DashboardView(ctk.CTkFrame):
+ 
+         # Connect sidebar callbacks to the chat panel (model selector, theme toggle).
+         self.sidebar.register_chat_panel(self.chat)
++        self.chat.register_sidebar(self.sidebar)
+diff --git a/ai_assistant/gui/view/sidebar.py b/ai_assistant/gui/view/sidebar.py
+index ef4d02a..b01560b 100644
+--- a/ai_assistant/gui/view/sidebar.py
++++ b/ai_assistant/gui/view/sidebar.py
+@@ -23,6 +23,10 @@ from .pomodoro_window import open_pomodoro_window
+ from typing import Callable, Optional
+ from ai_assistant.features.task_manager import TaskManager
+ from ai_assistant.features.voice_assistant import listen_and_transcribe
++from ai_assistant.features.prompt_templates import get_template, template_names
++from ai_assistant.features.web_search import WebSearchFeature
++from ai_assistant.features.notes_manager import NotesManager
++from ai_assistant.features.reminder_system import reminder_manager
+ from ai_assistant.config import ANTHROPIC_MODEL
+ from ai_assistant.services.file_dialog import open_file
+ 
+@@ -52,6 +56,8 @@ class SideBar(ctk.CTkFrame):
+         self._build_ui()
+         # Load persisted UI preferences.
+         self._load_persisted_settings()
++        self._refresh_task_list()
++        self._poll_reminders()
+ 
+     def _load_persisted_settings(self):
+         """Apply saved appearance mode, model selection, and custom theme on startup."""
+@@ -114,8 +120,22 @@ class SideBar(ctk.CTkFrame):
+         # Prompt Templates
+         ctk.CTkLabel(self, text="Prompt Template:", anchor="w").pack(fill="x", padx=12)
+         self.prompt_var = ctk.StringVar(value="None")
+-        self.prompt_dropdown = ctk.CTkOptionMenu(self, values=["None", "Summarize", "Explain", "Generate Code"], variable=self.prompt_var, command=self._prompt_selected)
+-        self.prompt_dropdown.pack(fill="x", padx=12, pady=(4, 8))
++        template_options = ["None"] + template_names()
++        self.prompt_dropdown = ctk.CTkOptionMenu(
++            self, values=template_options, variable=self.prompt_var, command=self._prompt_selected
++        )
++        self.prompt_dropdown.pack(fill="x", padx=12, pady=(4, 2))
++        self.template_sticky_switch = ctk.CTkSwitch(
++            self, text="Keep template active", command=self._toggle_template_sticky
++        )
++        self.template_sticky_switch.pack(fill="x", padx=12, pady=(0, 8))
++
++        # Web Search
++        ctk.CTkLabel(self, text="Web Search:", anchor="w").pack(fill="x", padx=12)
++        self.web_search_entry = ctk.CTkEntry(self, placeholder_text="Search query…")
++        self.web_search_entry.pack(fill="x", padx=12, pady=(4, 4))
++        self.web_search_btn = ctk.CTkButton(self, text="Search Web", command=self._web_search)
++        self.web_search_btn.pack(fill="x", padx=12, pady=(0, 8))
+ 
+         # Search Conversation
+         ctk.CTkLabel(self, text="Search Messages:", anchor="w").pack(fill="x", padx=12)
+@@ -153,6 +173,16 @@ class SideBar(ctk.CTkFrame):
+             self.voice_btn.configure(state="disabled")
+             self.voice_btn._config = {"state": "disabled"}
+ 
++        # Notes
++        self.note_btn = ctk.CTkButton(self, text="Quick Note", command=self._add_note)
++        self.note_btn.pack(fill="x", padx=12, pady=(4, 8))
++
++        # Reminders
++        self.reminder_btn = ctk.CTkButton(self, text="Add Reminder", command=self._add_reminder)
++        self.reminder_btn.pack(fill="x", padx=12, pady=(4, 8))
++        self.reminder_status = ctk.CTkLabel(self, text="", fg_color="transparent", font=ctk.CTkFont(size=11))
++        self.reminder_status.pack(fill="x", padx=12, pady=(0, 4))
++
+         # Create Task from Last Assistant Message
+         self.task_btn = ctk.CTkButton(self, text="Create Task from Last", command=self._create_task)
+         self.task_btn.pack(fill="x", padx=12, pady=(4, 8))
+@@ -194,6 +224,26 @@ class SideBar(ctk.CTkFrame):
+         """Store a reference to the ChatPanel so we can call its ``set_model``."""
+         self._chat_panel = chat_panel
+ 
++    def _send_to_chat(self, text: str, *, apply_template: bool = True):
++        """Route a user message through the unified ChatPanel submission path."""
++        if not self._chat_panel or not text.strip():
++            return
++        if hasattr(self._chat_panel, "submit_message"):
++            self._chat_panel.submit_message(text, apply_template=apply_template)
++        else:
++            self._chat_panel._add_message("user", text)
++            self._chat_panel.history.append({"role": "user", "content": text})
++            self._chat_panel.send_btn.configure(state="disabled")
++            if hasattr(self._chat_panel, "_fetch_reply"):
++                import asyncio
++                try:
++                    asyncio.run(self._chat_panel._fetch_reply())
++                except RuntimeError:
++                    import threading
++                    def _run():
++                        asyncio.run(self._chat_panel._fetch_reply())
++                    threading.Thread(target=_run, daemon=True).start()
++
+     # ---------------------------------------------------------------------
+     # Callbacks
+     # ---------------------------------------------------------------------
+@@ -257,20 +307,41 @@ class SideBar(ctk.CTkFrame):
+             return
+         if not text:
+             return
+-        if self._chat_panel:
+-            self._chat_panel._add_message("user", text)
+-            self._chat_panel.history.append({"role": "user", "content": text})
+-            self._chat_panel.send_btn.configure(state="disabled")
+-            if hasattr(self._chat_panel, "_fetch_reply"):
+-                self._chat_panel._fetch_reply()
++        self._send_to_chat(text)
+ 
+     def _prompt_selected(self, selection: str):
+-        templates = {"Summarize": "Summarize the following text:\n", "Explain": "Explain the concept described below:\n", "Generate Code": "Generate Python code for the following description:\n"}
+-        tmpl = templates.get(selection)
+-        if tmpl and self._chat_panel:
+-            self._chat_panel.set_pending_template(tmpl)
+-        elif self._chat_panel:
+-            self._chat_panel.set_pending_template(None)
++        if not self._chat_panel:
++            return
++        sticky = bool(self.template_sticky_switch.get())
++        if selection == "None":
++            if hasattr(self._chat_panel, "set_template"):
++                self._chat_panel.set_template(None, None, sticky=False)
++            else:
++                self._chat_panel.set_pending_template(None)
++            return
++        tmpl = get_template(selection)
++        if tmpl and hasattr(self._chat_panel, "set_template"):
++            self._chat_panel.set_template(tmpl.name, tmpl.prefix, tmpl.system, sticky=sticky)
++        elif tmpl:
++            self._chat_panel.set_pending_template(tmpl.prefix)
++
++    def _toggle_template_sticky(self):
++        sticky = bool(self.template_sticky_switch.get())
++        if self._chat_panel and hasattr(self._chat_panel, "set_template_sticky"):
++            self._chat_panel.set_template_sticky(sticky)
++        # Re-apply current template selection with updated sticky flag.
++        self._prompt_selected(self.prompt_var.get())
++
++    def _web_search(self):
++        query = self.web_search_entry.get().strip()
++        if not query:
++            return
++        try:
++            results = WebSearchFeature.search(query)
++        except Exception as e:
++            print(f"Web search failed: {e}")
++            return
++        self._send_to_chat(f"Here are web search results for my query:\n\n{results}\n\nPlease summarize the most relevant findings.")
+ 
+     def _search_conversation(self):
+         keyword = self.search_entry.get().strip()
+@@ -297,11 +368,7 @@ class SideBar(ctk.CTkFrame):
+                 print(f"File read failed: {e}")
+                 return
+         if self._chat_panel:
+-            self._chat_panel._add_message("user", content)
+-            self._chat_panel.history.append({"role": "user", "content": content})
+-            self._chat_panel.send_btn.configure(state="disabled")
+-            if hasattr(self._chat_panel, "_fetch_reply"):
+-                self._chat_panel._fetch_reply()
++            self._send_to_chat(content)
+ 
+     def _custom_theme(self):
+         try:
+@@ -340,7 +407,25 @@ class SideBar(ctk.CTkFrame):
+         self.error_count_label.configure(text="Errors: 0")
+ 
+     def _add_tooltips(self):
+-        tooltips = {"theme_switch": "Toggle dark/light mode", "model_dropdown": "Select AI model", "clear_btn": "Clear the conversation history", "clipboard_btn": "Paste clipboard contents as a message", "prompt_dropdown": "Choose a prompt template", "search_btn": "Search messages for a keyword", "attach_btn": "Attach a file to the conversation", "theme_color_btn": "Pick a custom accent colour", "voice_btn": "Activate voice input", "task_btn": "Create a task from the last assistant reply", "export_btn": "Export the conversation to a markdown file", "export_tasks_btn": "Export current tasks to a markdown file", "import_tasks_btn": "Import tasks from a markdown file", "reset_stats_btn": "Reset telemetry counters"}
++        tooltips = {
++            "theme_switch": "Toggle dark/light mode",
++            "model_dropdown": "Select AI model",
++            "clear_btn": "Clear the conversation history",
++            "clipboard_btn": "Paste clipboard contents as a message",
++            "prompt_dropdown": "Choose a prompt template",
++            "template_sticky_switch": "Keep the selected template active for every message",
++            "web_search_btn": "Search the web and send results to the AI",
++            "note_btn": "Save a quick note",
++            "reminder_btn": "Set a timed reminder",
++            "search_btn": "Search messages for a keyword",
++            "attach_btn": "Attach a file to the conversation",
++            "voice_btn": "Activate voice input",
++            "task_btn": "Create a task from the last assistant reply",
++            "export_btn": "Export the conversation to a markdown file",
++            "export_tasks_btn": "Export current tasks to a markdown file",
++            "import_tasks_btn": "Import tasks from a markdown file",
++            "reset_stats_btn": "Reset telemetry counters",
++        }
+         for attr, msg in tooltips.items():
+             widget = getattr(self, attr, None)
+             if widget:
+@@ -419,11 +504,55 @@ class SideBar(ctk.CTkFrame):
+             print(f"Voice input error: {exc}")
+             return
+         if self._chat_panel:
+-            self._chat_panel._add_message("user", transcript)
+-            self._chat_panel.history.append({"role": "user", "content": transcript})
+-            self._chat_panel.send_btn.configure(state="disabled")
+-            if hasattr(self._chat_panel, "_fetch_reply"):
+-                self._chat_panel._fetch_reply()
++            self._send_to_chat(transcript)
++
++    def _add_note(self):
++        dialog = ctk.CTkInputDialog(text="Note title:", title="Quick Note")
++        title = dialog.get_input()
++        if not title or not title.strip():
++            return
++        content_dialog = ctk.CTkInputDialog(text="Note content (optional):", title="Quick Note")
++        content = content_dialog.get_input() or ""
++        try:
++            NotesManager().add_note(title.strip(), content.strip())
++            print(f"Note saved: {title.strip()}")
++        except Exception as e:
++            print(f"Failed to save note: {e}")
++
++    def _add_reminder(self):
++        msg_dialog = ctk.CTkInputDialog(text="Reminder message:", title="Add Reminder")
++        message = msg_dialog.get_input()
++        if not message or not message.strip():
++            return
++        time_dialog = ctk.CTkInputDialog(
++            text="When? (YYYY-MM-DD HH:MM, 24h):", title="Add Reminder"
++        )
++        time_str = time_dialog.get_input()
++        if not time_str or not time_str.strip():
++            return
++        try:
++            from datetime import datetime
++            remind_at = datetime.strptime(time_str.strip(), "%Y-%m-%d %H:%M")
++            reminder_manager.add_reminder(message.strip(), remind_at)
++            self.reminder_status.configure(text=f"Reminder set for {time_str.strip()}")
++            print(f"Reminder set: {message.strip()} at {time_str.strip()}")
++        except ValueError:
++            print("Invalid date format. Use YYYY-MM-DD HH:MM")
++        except Exception as e:
++            print(f"Failed to add reminder: {e}")
++
++    def _poll_reminders(self):
++        """Check for due reminders every 60 seconds."""
++        try:
++            due = reminder_manager.due_reminders()
++            for r in due:
++                msg = r.get("message", "Reminder")
++                self.reminder_status.configure(text=f"Reminder: {msg}")
++                print(f"REMINDER: {msg}")
++                reminder_manager.remove_reminder(r["id"])
++        except Exception as e:
++            print(f"Reminder poll failed: {e}")
++        self.after(60_000, self._poll_reminders)
+ 
+     def _refresh_task_list(self):
+         for widget in self.task_frame.winfo_children():
+@@ -457,7 +586,9 @@ class SideBar(ctk.CTkFrame):
+             chk.pack(side="left", padx=2)
+             lbl = ctk.CTkLabel(row_frame, text=label_text, wraplength=400, anchor="w")
+             lbl.pack(side="left", fill="x", expand=True)
+-            sub_btn = ctk.CTkButton(row_frame, text="Add Sub‑task", width=80, command=lambda i=idx: print(f"Add sub‑task to {i} (TODO UI)"))
++            sub_btn = ctk.CTkButton(
++                row_frame, text="Add Sub‑task", width=80, command=lambda i=idx: self._add_subtask(i)
++            )
+             sub_btn.pack(side="right", padx=2)
+             del_btn = ctk.CTkButton(row_frame, text="Delete", width=60, command=lambda i=idx: self._delete_task(i))
+             del_btn.pack(side="right", padx=2)
+@@ -465,6 +596,18 @@ class SideBar(ctk.CTkFrame):
+             clear_all_btn = ctk.CTkButton(self.task_frame, text="Clear All Tasks", command=self._clear_all_tasks)
+             clear_all_btn.pack(fill="x", padx=4, pady=4)
+ 
++    def _add_subtask(self, index: int):
++        dialog = ctk.CTkInputDialog(text="Sub-task title:", title="Add Sub-task")
++        title = dialog.get_input()
++        if not title or not title.strip():
++            return
++        try:
++            tm = TaskManager()
++            tm.add_subtask(index, title.strip(), "")
++            self._refresh_task_list()
++        except Exception as e:
++            print(f"Failed to add sub-task: {e}")
++
+     def _delete_task(self, index: int):
+         try:
+             tm = TaskManager()
+diff --git a/data/telemetry.json b/data/telemetry.json
+index 9935892..2e3e064 100644
+--- a/data/telemetry.json
++++ b/data/telemetry.json
+@@ -28,7 +28,19 @@
+     "chars": 1103
+   },
+   "2026-07-09": {
+-    "messages": 36,
+-    "chars": 3395
++    "messages": 45,
++    "chars": 3930
++  },
++  "2026-07-12": {
++    "messages": 21,
++    "chars": 322
++  },
++  "2026-07-13": {
++    "messages": 3,
++    "chars": 43
++  },
++  "2026-07-14": {
++    "messages": 14,
++    "chars": 760
+   }
+ }
+\ No newline at end of file
+diff --git a/list_gemini_models.py b/list_gemini_models.py
+index d72e056..9c5fb52 100644
+--- a/list_gemini_models.py
++++ b/list_gemini_models.py
+@@ -11,7 +11,7 @@ if project_root not in sys.path:
+ import google.generativeai as genai
+ 
+ # Use the key you provided – replace with your actual key if needed
+-api_key = os.getenv("GEMINI_API_KEY") or "AIzaSyAw6UYyJZcKYfSz2DRau0oetJ5lLSPRTYI"
++api_key = os.getenv("GEMINI_API_KEY")  # Must be set in the environment
+ genai.configure(api_key=api_key)
+ 
+ # List models (may raise if API disabled)
+diff --git a/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfo.cs b/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfo.cs
+index 52fdd09..5f4cdb0 100644
+--- a/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfo.cs
++++ b/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfo.cs
+@@ -13,7 +13,7 @@ using System.Reflection;
+ [assembly: System.Reflection.AssemblyCompanyAttribute("ThinkWell.WinUI.Tests")]
+ [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
+ [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
+-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1b2c6d4b27271bc016d91d9b15c87d3bcb319b76")]
++[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+197907158bc92e4367b5054d4abf66f0877d4a40")]
+ [assembly: System.Reflection.AssemblyProductAttribute("ThinkWell.WinUI.Tests")]
+ [assembly: System.Reflection.AssemblyTitleAttribute("ThinkWell.WinUI.Tests")]
+ [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
+diff --git a/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfoInputs.cache b/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfoInputs.cache
+index 10b05b5..a210217 100644
+--- a/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfoInputs.cache
++++ b/winui_frontend/ThinkWell.WinUI.Tests/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.Tests.AssemblyInfoInputs.cache
+@@ -1 +1 @@
+-a93b8adb19a8a5247b6c313d9d9a78ef5c1d039c479615448b760bb4b2069f6e
++7b5035efcd252cb3249e6b406ff0942b4227f6fa57c46980aef801b6630f3e66
+diff --git a/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfo.cs b/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfo.cs
+index cb5b27e..43b6364 100644
+--- a/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfo.cs
++++ b/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfo.cs
+@@ -13,7 +13,7 @@ using System.Reflection;
+ [assembly: System.Reflection.AssemblyCompanyAttribute("ThinkWell.WinUI")]
+ [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
+ [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
+-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1b2c6d4b27271bc016d91d9b15c87d3bcb319b76")]
++[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+197907158bc92e4367b5054d4abf66f0877d4a40")]
+ [assembly: System.Reflection.AssemblyProductAttribute("ThinkWell.WinUI")]
+ [assembly: System.Reflection.AssemblyTitleAttribute("ThinkWell.WinUI")]
+ [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
+diff --git a/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfoInputs.cache b/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfoInputs.cache
+index c02dfd4..2341396 100644
+--- a/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfoInputs.cache
++++ b/winui_frontend/ThinkWell.WinUI/obj/Debug/net6.0-windows10.0.19041.0/ThinkWell.WinUI.AssemblyInfoInputs.cache
+@@ -1 +1 @@
+-5732f25706cccac44294f7f42610b58c63705b8b92aa66f2b7d8f941b7624256
++71b4bdbf25ad4e5991dcf18f304e2cb4f80faf78f8549c905828bf9c4edd8d98
