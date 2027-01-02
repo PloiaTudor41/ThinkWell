@@ -54,17 +54,6 @@ from ai_assistant.services.file_dialog import open_file
 from ai_assistant.services.settings_service import SettingsService
 from ai_assistant.services.telemetry_service import get_daily_stats
 
-from ..themes import (
-    CORNER_RADIUS,
-    DARK_LINES,
-    DARK_SECONDARY,
-    DARK_SURFACE,
-    DARK_TEXT_MUTED,
-    LIGHT_LINES,
-    LIGHT_SECONDARY,
-    LIGHT_SURFACE,
-    LIGHT_TEXT_MUTED,
-)
 from .chat_panel import ChatPanel
 from .template_manager_dialog import TemplateManagerDialog
 from ...pomodoro.timer_panel import PomodoroPanel
@@ -83,8 +72,111 @@ PRIORITY_ICONS = {
 
 VOICE_LANGUAGES = ["en-US", "es-ES", "de-DE", "fr-FR", "zh-CN"]
 
-_DANGER = "#B00020"
-_DANGER_HOVER = "#8B0016"
+# ---------------------------------------------------------------------------
+# Soft, friendly palette (card‑based reference design)
+# Colours that differ between modes are given as ``[light, dark]`` so
+# CustomTkinter switches them automatically.
+# ---------------------------------------------------------------------------
+CARD = "#FFFFFF"
+CARD_BORDER = "#E4E9F5"
+CARD_DARK = "#20263A"
+CARD_BORDER_DARK = "#333B55"
+
+ROW = "#F6F8FC"
+ROW_DARK = "#272E44"
+
+TEXT = "#232B36"
+TEXT_MUTED = "#7A8299"
+TEXT_DARK = "#F2F4F9"
+TEXT_MUTED_DARK = "#98A0B5"
+
+ACCENT = "#4F6EF7"
+ACCENT_HOVER = "#3D5BE0"
+ACCENT_SOFT = "#E7EDFE"
+ACCENT_SOFT_DARK = "#2C3757"
+ACCENT_TEXT_DARK = "#93A9FF"
+
+RADIUS = 16
+BUTTON_RADIUS = 10
+
+_DANGER = "#E5484D"
+_DANGER_HOVER = "#C93A3E"
+_SOFT_DANGER = "#FCE9EA"
+_SOFT_DANGER_HOVER = "#F6D2D4"
+_SOFT_DANGER_TEXT = "#C93A3E"
+_SOFT_DANGER_TEXT_DARK = "#FF8F98"
+
+
+def _primary_button_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for primary (accent blue) action buttons."""
+    return {
+        "fg_color": ACCENT,
+        "hover_color": ACCENT_HOVER,
+        "text_color": "#FFFFFF",
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _soft_button_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for secondary buttons (soft blue tint)."""
+    return {
+        "fg_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
+        "hover_color": ["#D5DFFB", "#3A4770"],
+        "text_color": [ACCENT, ACCENT_TEXT_DARK],
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _danger_button_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for destructive bulk actions (solid red)."""
+    return {
+        "fg_color": _DANGER,
+        "hover_color": _DANGER_HOVER,
+        "text_color": "#FFFFFF",
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _soft_danger_button_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for row‑level destructive actions (soft red tint)."""
+    return {
+        "fg_color": [_SOFT_DANGER, "#3A2430"],
+        "hover_color": [_SOFT_DANGER_HOVER, "#4A2E3A"],
+        "text_color": [_SOFT_DANGER_TEXT, _SOFT_DANGER_TEXT_DARK],
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _entry_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for text inputs."""
+    return {
+        "fg_color": [CARD, "#2A3147"],
+        "border_color": [CARD_BORDER, CARD_BORDER_DARK],
+        "text_color": [TEXT, TEXT_DARK],
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _option_menu_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for dropdown menus."""
+    return {
+        "fg_color": [CARD, "#2A3147"],
+        "button_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
+        "button_hover_color": ["#D5DFFB", "#3A4770"],
+        "text_color": [TEXT, TEXT_DARK],
+        "dropdown_fg_color": [CARD, "#2A3147"],
+        "dropdown_hover_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
+        "dropdown_text_color": [TEXT, TEXT_DARK],
+        "corner_radius": BUTTON_RADIUS,
+    }
+
+
+def _row_kwargs() -> Dict[str, Any]:
+    """Styling kwargs for list rows inside cards."""
+    return {
+        "fg_color": [ROW, ROW_DARK],
+        "corner_radius": BUTTON_RADIUS,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -188,8 +280,12 @@ class _BaseDialog(ctk.CTkToplevel):
     def _add_action_buttons(self):
         buttons = ctk.CTkFrame(self.body, fg_color="transparent")
         buttons.pack(fill="x", pady=(14, 14))
-        ctk.CTkButton(buttons, text="Cancel", width=84, command=self.destroy).pack(side="right", padx=(8, 0))
-        ctk.CTkButton(buttons, text="OK", width=84, command=self._handle_ok).pack(side="right")
+        ctk.CTkButton(
+            buttons, text="Cancel", width=84, command=self.destroy,
+            fg_color=["#EEF1F6", "#2A3147"], hover_color=["#DDE3EC", "#343C57"],
+            text_color=[TEXT, TEXT_DARK], corner_radius=BUTTON_RADIUS,
+        ).pack(side="right", padx=(8, 0))
+        ctk.CTkButton(buttons, text="OK", width=84, command=self._handle_ok, **_primary_button_kwargs()).pack(side="right")
 
     def _handle_ok(self):
         try:
@@ -265,14 +361,14 @@ class ReminderDialog(_BaseDialog):
         super().__init__(master, "Add Reminder", lambda _=True: self._submit())
         self.message_var = ctk.StringVar()
         ctk.CTkLabel(self.body, text="Message:", anchor="w").pack(fill="x")
-        ctk.CTkEntry(self.body, textvariable=self.message_var, width=320).pack(fill="x", pady=(2, 6))
+        ctk.CTkEntry(self.body, textvariable=self.message_var, width=320, **_entry_kwargs()).pack(fill="x", pady=(2, 6))
         ctk.CTkLabel(self.body, text="When? (YYYY-MM-DD HH:MM, 24h):", anchor="w").pack(fill="x")
         self.time_var = ctk.StringVar()
-        ctk.CTkEntry(self.body, textvariable=self.time_var, width=170).pack(fill="x", pady=(2, 6))
+        ctk.CTkEntry(self.body, textvariable=self.time_var, width=170, **_entry_kwargs()).pack(fill="x", pady=(2, 6))
         ctk.CTkLabel(self.body, text="Link to task (optional):", anchor="w").pack(fill="x")
         self.task_options, self.task_labels = _task_options()
         self.task_var = ctk.StringVar(value="None")
-        self.task_menu = ctk.CTkOptionMenu(self.body, values=self.task_labels, variable=self.task_var, width=320)
+        self.task_menu = ctk.CTkOptionMenu(self.body, values=self.task_labels, variable=self.task_var, width=320, **_option_menu_kwargs())
         self.task_menu.pack(fill="x", pady=(2, 4))
         self._add_action_buttons()
 
@@ -302,9 +398,9 @@ class NoteDialog(_BaseDialog):
         super().__init__(master, "Quick Note", lambda _=True: self._submit())
         self.title_var = ctk.StringVar()
         ctk.CTkLabel(self.body, text="Title:", anchor="w").pack(fill="x")
-        ctk.CTkEntry(self.body, textvariable=self.title_var, width=320).pack(fill="x", pady=(2, 6))
+        ctk.CTkEntry(self.body, textvariable=self.title_var, width=320, **_entry_kwargs()).pack(fill="x", pady=(2, 6))
         ctk.CTkLabel(self.body, text="Content:", anchor="w").pack(fill="x")
-        self.content_box = ctk.CTkTextbox(self.body, height=100, width=320)
+        self.content_box = ctk.CTkTextbox(self.body, height=100, width=320, border_color=[CARD_BORDER, CARD_BORDER_DARK])
         self.content_box.pack(fill="x", pady=(2, 4))
         self._add_action_buttons()
 
@@ -354,10 +450,10 @@ class ChatPage(ctk.CTkFrame):
     def _build_toolbar(self):
         bar = ctk.CTkFrame(
             self,
-            corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE],
+            corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK],
             border_width=1,
-            border_color=[LIGHT_LINES, DARK_LINES],
+            border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         bar.pack(fill="x", padx=2, pady=(0, 6))
 
@@ -365,36 +461,36 @@ class ChatPage(ctk.CTkFrame):
         row1 = ctk.CTkFrame(bar, fg_color="transparent")
         row1.pack(fill="x", padx=8, pady=(6, 2))
         self.prompt_var = ctk.StringVar(value="None")
-        self.template_sticky_switch = ctk.CTkSwitch(row1, text="Sticky", width=84, command=self._toggle_template_sticky)
+        self.template_sticky_switch = ctk.CTkSwitch(row1, text="Sticky", width=84, command=self._toggle_template_sticky, progress_color=[ACCENT, ACCENT])
         self.template_sticky_switch.pack(side="left", padx=(0, 6))
-        self.prompt_dropdown = ctk.CTkOptionMenu(row1, values=["None"], variable=self.prompt_var, command=self._prompt_selected, width=130)
+        self.prompt_dropdown = ctk.CTkOptionMenu(row1, values=["None"], variable=self.prompt_var, command=self._prompt_selected, width=130, **_option_menu_kwargs())
         self.prompt_dropdown.pack(side="left", padx=(0, 8))
         self._refresh_prompt_templates()
 
-        self.web_search_entry = ctk.CTkEntry(row1, placeholder_text="Search web…", width=140)
+        self.web_search_entry = ctk.CTkEntry(row1, placeholder_text="Search web…", width=140, **_entry_kwargs())
         self.web_search_entry.pack(side="left", padx=(0, 4))
         self.web_search_entry.bind("<Return>", lambda _e: self._web_search())
-        ctk.CTkButton(row1, text="🔎", width=36, command=self._web_search).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(row1, text="🔎", width=36, command=self._web_search, **_soft_button_kwargs()).pack(side="left", padx=(0, 10))
 
-        ctk.CTkButton(row1, text="📎", width=36, command=self._attach_file).pack(side="left", padx=(0, 4))
-        ctk.CTkButton(row1, text="📋", width=36, command=self._paste_clipboard).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(row1, text="📎", width=36, command=self._attach_file, **_soft_button_kwargs()).pack(side="left", padx=(0, 4))
+        ctk.CTkButton(row1, text="📋", width=36, command=self._paste_clipboard, **_soft_button_kwargs()).pack(side="left", padx=(0, 10))
 
-        self.voice_btn = ctk.CTkButton(row1, text="🎤", width=36)
+        self.voice_btn = ctk.CTkButton(row1, text="🎤", width=36, **_soft_button_kwargs())
         self.voice_btn.pack(side="left", padx=(0, 4))
         self.voice_btn.bind("<ButtonPress-1>", self._voice_pressed)
         self.voice_btn.bind("<ButtonRelease-1>", self._voice_released)
-        self.voice_status_label = ctk.CTkLabel(row1, text="", width=70, text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED])
+        self.voice_status_label = ctk.CTkLabel(row1, text="", width=70, text_color=[TEXT_MUTED, TEXT_MUTED_DARK])
         self.voice_status_label.pack(side="left")
 
         # Row 2 – conversation search, clear, export.
         row2 = ctk.CTkFrame(bar, fg_color="transparent")
         row2.pack(fill="x", padx=8, pady=(2, 6))
-        self.search_entry = ctk.CTkEntry(row2, placeholder_text="Search messages", width=150)
+        self.search_entry = ctk.CTkEntry(row2, placeholder_text="Search messages", width=150, **_entry_kwargs())
         self.search_entry.pack(side="left", padx=(0, 4))
         self.search_entry.bind("<Return>", lambda _e: self._search_conversation())
-        ctk.CTkButton(row2, text="🔍", width=36, command=self._search_conversation).pack(side="left", padx=(0, 10))
-        ctk.CTkButton(row2, text="🧹 Clear", width=80, command=self._clear_conversation).pack(side="left", padx=(0, 4))
-        ctk.CTkButton(row2, text="💾 Export", width=84, command=self._export_conversation).pack(side="left")
+        ctk.CTkButton(row2, text="🔍", width=36, command=self._search_conversation, **_soft_button_kwargs()).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(row2, text="🧹 Clear", width=80, command=self._clear_conversation, **_soft_button_kwargs()).pack(side="left", padx=(0, 4))
+        ctk.CTkButton(row2, text="💾 Export", width=84, command=self._export_conversation, **_soft_button_kwargs()).pack(side="left")
 
     # -- template handling --------------------------------------------------
     def _prompt_selected(self, selection: str):
@@ -528,21 +624,21 @@ class TasksPage(ctk.CTkFrame):
     def _build_ui(self):
         bar = ctk.CTkFrame(
             self,
-            corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE],
+            corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK],
             border_width=1,
-            border_color=[LIGHT_LINES, DARK_LINES],
+            border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         bar.pack(fill="x", padx=2, pady=(0, 6))
 
         row = ctk.CTkFrame(bar, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=(6, 2))
-        ctk.CTkButton(row, text="＋ New Task", width=104, command=self._new_task).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(row, text="From Last Reply", width=124, command=self._create_task_from_chat).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(row, text="Export", width=76, command=self._export_tasks).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(row, text="Import", width=76, command=self._import_tasks).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="＋ New Task", width=104, command=self._new_task, **_primary_button_kwargs()).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="From Last Reply", width=124, command=self._create_task_from_chat, **_soft_button_kwargs()).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="Export", width=76, command=self._export_tasks, **_soft_button_kwargs()).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="Import", width=76, command=self._import_tasks, **_soft_button_kwargs()).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
-            row, text="Clear All", width=80, fg_color=_DANGER, hover_color=_DANGER_HOVER, command=self._clear_all_tasks
+            row, text="Clear All", width=80, command=self._clear_all_tasks, **_danger_button_kwargs()
         ).pack(side="left")
 
         filt = ctk.CTkFrame(bar, fg_color="transparent")
@@ -550,22 +646,22 @@ class TasksPage(ctk.CTkFrame):
         self.filter_completed_var = ctk.StringVar(value="all")
         ctk.CTkOptionMenu(
             filt, values=["all", "incomplete", "completed"], variable=self.filter_completed_var,
-            command=lambda _=None: self.refresh(), width=104,
+            command=lambda _=None: self.refresh(), width=104, **_option_menu_kwargs(),
         ).pack(side="left", padx=(0, 6))
         self.filter_priority_var = ctk.StringVar(value="all")
         ctk.CTkOptionMenu(
             filt, values=["all", "high", "medium", "low"], variable=self.filter_priority_var,
-            command=lambda _=None: self.refresh(), width=96,
+            command=lambda _=None: self.refresh(), width=96, **_option_menu_kwargs(),
         ).pack(side="left", padx=(0, 6))
         self.filter_recurrence_var = ctk.StringVar(value="all")
         ctk.CTkOptionMenu(
             filt, values=["all", "recurring", "one-off"], variable=self.filter_recurrence_var,
-            command=lambda _=None: self.refresh(), width=96,
+            command=lambda _=None: self.refresh(), width=96, **_option_menu_kwargs(),
         ).pack(side="left", padx=(0, 6))
-        self.task_search_entry = ctk.CTkEntry(filt, placeholder_text="Search tasks…", width=160)
+        self.task_search_entry = ctk.CTkEntry(filt, placeholder_text="Search tasks…", width=160, **_entry_kwargs())
         self.task_search_entry.pack(side="left", padx=(0, 6))
         self.task_search_entry.bind("<Return>", lambda _e: self.refresh())
-        ctk.CTkButton(filt, text="Filter", width=68, command=self.refresh).pack(side="left")
+        ctk.CTkButton(filt, text="Filter", width=68, command=self.refresh, **_soft_button_kwargs()).pack(side="left")
 
         self.task_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.task_frame.pack(fill="both", expand=True, padx=2)
@@ -608,7 +704,7 @@ class TasksPage(ctk.CTkFrame):
         if not tasks:
             ctk.CTkLabel(
                 self.task_frame, text="No tasks match the current filter.",
-                text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+                text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
             ).pack(pady=14)
             return
         for task in tasks:
@@ -652,17 +748,20 @@ class TasksPage(ctk.CTkFrame):
             label_text = f"⚠️ {label_text}"
 
         task_id = task.get("id")
-        row = ctk.CTkFrame(self.task_frame)
+        row = ctk.CTkFrame(self.task_frame, **_row_kwargs())
         row.pack(fill="x", padx=4, pady=2)
         completed = bool(task.get("completed", False))
         var = ctk.BooleanVar(value=completed)
-        ctk.CTkCheckBox(row, variable=var, command=lambda tid=task_id, v=var: self._toggle_completed(tid, v.get())).pack(side="left", padx=2)
+        ctk.CTkCheckBox(
+            row, variable=var, fg_color=[ACCENT, ACCENT], border_color=[ACCENT, ACCENT],
+            command=lambda tid=task_id, v=var: self._toggle_completed(tid, v.get()),
+        ).pack(side="left", padx=2)
         ctk.CTkLabel(
             row, text=label_text, wraplength=560, anchor="w",
             text_color=["#FF453A", "#FF453A"] if is_overdue else None,
         ).pack(side="left", fill="x", expand=True)
-        ctk.CTkButton(row, text="Sub-task", width=72, command=lambda tid=task_id: self._add_subtask(tid)).pack(side="right", padx=2)
-        ctk.CTkButton(row, text="Delete", width=62, command=lambda tid=task_id: self._delete_task(tid)).pack(side="right", padx=2)
+        ctk.CTkButton(row, text="Sub-task", width=72, command=lambda tid=task_id: self._add_subtask(tid), **_soft_button_kwargs()).pack(side="right", padx=2)
+        ctk.CTkButton(row, text="Delete", width=62, command=lambda tid=task_id: self._delete_task(tid), **_soft_danger_button_kwargs()).pack(side="right", padx=2)
 
     # -- actions ------------------------------------------------------------
     def _new_task(self):
@@ -784,17 +883,17 @@ class RemindersPage(ctk.CTkFrame):
     def _build_ui(self):
         bar = ctk.CTkFrame(
             self,
-            corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE],
+            corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK],
             border_width=1,
-            border_color=[LIGHT_LINES, DARK_LINES],
+            border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         bar.pack(fill="x", padx=2, pady=(0, 6))
         row = ctk.CTkFrame(bar, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=6)
-        ctk.CTkButton(row, text="＋ Add Reminder", width=124, command=self._add_reminder).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(row, text="Refresh", width=84, command=self.refresh).pack(side="left", padx=(0, 10))
-        self.status_label = ctk.CTkLabel(row, text="", text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED])
+        ctk.CTkButton(row, text="＋ Add Reminder", width=124, command=self._add_reminder, **_primary_button_kwargs()).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="Refresh", width=84, command=self.refresh, **_soft_button_kwargs()).pack(side="left", padx=(0, 10))
+        self.status_label = ctk.CTkLabel(row, text="", text_color=[TEXT_MUTED, TEXT_MUTED_DARK])
         self.status_label.pack(side="left")
 
         self.reminder_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
@@ -814,7 +913,7 @@ class RemindersPage(ctk.CTkFrame):
         if not reminders:
             ctk.CTkLabel(
                 self.reminder_frame, text="No reminders set.",
-                text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+                text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
             ).pack(pady=14)
             return
         try:
@@ -838,7 +937,7 @@ class RemindersPage(ctk.CTkFrame):
                 time_str = remind_at
         reminder_text = f"[{time_str}] {msg}" if time_str else msg
 
-        row = ctk.CTkFrame(self.reminder_frame)
+        row = ctk.CTkFrame(self.reminder_frame, **_row_kwargs())
         row.pack(fill="x", padx=4, pady=2)
         ctk.CTkLabel(row, text=reminder_text, wraplength=430, anchor="w").pack(side="left", fill="x", expand=True, padx=2)
 
@@ -884,7 +983,7 @@ class RemindersPage(ctk.CTkFrame):
                 menu.grab_release()
 
         row.bind("<Button-3>", show_context_menu)
-        ctk.CTkButton(row, text="Delete", width=62, command=_delete).pack(side="right", padx=2)
+        ctk.CTkButton(row, text="Delete", width=62, command=_delete, **_soft_danger_button_kwargs()).pack(side="right", padx=2)
 
     def _add_reminder(self):
         def save(fields: Dict[str, Any]):
@@ -928,16 +1027,16 @@ class NotesPage(ctk.CTkFrame):
     def _build_ui(self):
         bar = ctk.CTkFrame(
             self,
-            corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE],
+            corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK],
             border_width=1,
-            border_color=[LIGHT_LINES, DARK_LINES],
+            border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         bar.pack(fill="x", padx=2, pady=(0, 6))
         row = ctk.CTkFrame(bar, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=6)
-        ctk.CTkButton(row, text="＋ Quick Note", width=110, command=self._add_note).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(row, text="Refresh", width=84, command=self.refresh).pack(side="left")
+        ctk.CTkButton(row, text="＋ Quick Note", width=110, command=self._add_note, **_primary_button_kwargs()).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="Refresh", width=84, command=self.refresh, **_soft_button_kwargs()).pack(side="left")
 
         self.note_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.note_frame.pack(fill="both", expand=True, padx=2)
@@ -956,7 +1055,7 @@ class NotesPage(ctk.CTkFrame):
         if not notes:
             ctk.CTkLabel(
                 self.note_frame, text="No notes yet.",
-                text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+                text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
             ).pack(pady=14)
             return
         for idx, note in enumerate(notes):
@@ -965,7 +1064,7 @@ class NotesPage(ctk.CTkFrame):
     def _render_note_row(self, idx: int, note: Dict[str, Any]):
         title = note.get("title", "(untitled)")
         content = note.get("content", "") or ""
-        row = ctk.CTkFrame(self.note_frame)
+        row = ctk.CTkFrame(self.note_frame, **_row_kwargs())
         row.pack(fill="x", padx=4, pady=2)
         text_col = ctk.CTkFrame(row, fg_color="transparent")
         text_col.pack(side="left", fill="x", expand=True)
@@ -974,11 +1073,11 @@ class NotesPage(ctk.CTkFrame):
             preview = content[:160] + ("…" if len(content) > 160 else "")
             ctk.CTkLabel(
                 text_col, text=preview, anchor="w", wraplength=560,
-                text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+                text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
             ).pack(fill="x")
         ctk.CTkButton(
-            row, text="Delete", width=62, fg_color=_DANGER, hover_color=_DANGER_HOVER,
-            command=lambda i=idx: self._delete_note(i),
+            row, text="Delete", width=62,
+            command=lambda i=idx: self._delete_note(i), **_soft_danger_button_kwargs(),
         ).pack(side="right", padx=2)
 
     def _add_note(self):
@@ -1023,42 +1122,42 @@ class AnalyticsPage(ctk.CTkFrame):
 
         # Daily card
         daily = ctk.CTkFrame(
-            grid, corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE], border_width=1, border_color=[LIGHT_LINES, DARK_LINES],
+            grid, corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK], border_width=1, border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         daily.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
         ctk.CTkLabel(daily, text="Today", font=ctk.CTkFont(size=16, weight="bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 2))
         ctk.CTkLabel(
             daily, text="Persistent usage stats", anchor="w",
-            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+            text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
         ).pack(fill="x", padx=16, pady=(0, 10))
         self.msg_label = self._stat_row(daily, "Messages", "0")
         self.char_label = self._stat_row(daily, "Characters", "0")
         self.cost_label = self._stat_row(daily, "Estimated cost", "$0.0000")
-        ctk.CTkButton(daily, text="Refresh", width=90, command=self.refresh_daily).pack(pady=12)
+        ctk.CTkButton(daily, text="Refresh", width=90, command=self.refresh_daily, **_soft_button_kwargs()).pack(pady=12)
 
         # Session card
         session = ctk.CTkFrame(
-            grid, corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE], border_width=1, border_color=[LIGHT_LINES, DARK_LINES],
+            grid, corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK], border_width=1, border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         session.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
         ctk.CTkLabel(session, text="Current session", font=ctk.CTkFont(size=16, weight="bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 2))
         ctk.CTkLabel(
             session, text="Live telemetry from the chat", anchor="w",
-            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+            text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
         ).pack(fill="x", padx=16, pady=(0, 10))
         self.session_msg_label = self._stat_row(session, "Messages", "0")
         self.session_char_label = self._stat_row(session, "Characters", "0")
         self.session_time_label = self._stat_row(session, "Session time", "0s")
         self.avg_response_label = self._stat_row(session, "Avg response", "0.0s")
         self.error_count_label = self._stat_row(session, "Errors", "0")
-        ctk.CTkButton(session, text="Reset", width=90, command=self._reset_session).pack(pady=12)
+        ctk.CTkButton(session, text="Reset", width=90, command=self._reset_session, **_soft_button_kwargs()).pack(pady=12)
 
     def _stat_row(self, parent, title: str, value: str) -> ctk.CTkLabel:
         row = ctk.CTkFrame(parent, fg_color="transparent")
         row.pack(fill="x", padx=16, pady=4)
-        ctk.CTkLabel(row, text=title, text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED], anchor="w").pack(side="left")
+        ctk.CTkLabel(row, text=title, text_color=[TEXT_MUTED, TEXT_MUTED_DARK], anchor="w").pack(side="left")
         value_lbl = ctk.CTkLabel(row, text=value, font=ctk.CTkFont(size=13, weight="bold"), anchor="e")
         value_lbl.pack(side="right")
         return value_lbl
@@ -1138,8 +1237,8 @@ class SettingsPage(ctk.CTkFrame):
 
     def _build_ui(self):
         card = ctk.CTkFrame(
-            self, corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE], border_width=1, border_color=[LIGHT_LINES, DARK_LINES],
+            self, corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK], border_width=1, border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         card.pack(fill="x", padx=2, pady=2)
 
@@ -1147,7 +1246,7 @@ class SettingsPage(ctk.CTkFrame):
             fill="x", padx=16, pady=(14, 8)
         )
 
-        self.theme_switch = ctk.CTkSwitch(card, text="Dark mode", command=self._toggle_theme)
+        self.theme_switch = ctk.CTkSwitch(card, text="Dark mode", command=self._toggle_theme, progress_color=[ACCENT, ACCENT])
         self.theme_switch.pack(fill="x", padx=16, pady=6)
 
         model_row = ctk.CTkFrame(card, fg_color="transparent")
@@ -1156,7 +1255,7 @@ class SettingsPage(ctk.CTkFrame):
         self.model_var = ctk.StringVar(value=list(MODEL_MAP.keys())[0])
         self.model_dropdown = ctk.CTkOptionMenu(
             model_row, values=list(MODEL_MAP.keys()), variable=self.model_var,
-            command=self._model_changed, width=160,
+            command=self._model_changed, width=160, **_option_menu_kwargs(),
         )
         self.model_dropdown.pack(side="left", padx=8)
 
@@ -1164,16 +1263,16 @@ class SettingsPage(ctk.CTkFrame):
         voice_row.pack(fill="x", padx=16, pady=6)
         ctk.CTkLabel(voice_row, text="Voice language:", anchor="w").pack(side="left")
         self.voice_lang_dropdown = ctk.CTkOptionMenu(
-            voice_row, values=VOICE_LANGUAGES, variable=self._voice_lang_var, width=120,
+            voice_row, values=VOICE_LANGUAGES, variable=self._voice_lang_var, width=120, **_option_menu_kwargs(),
         )
         self.voice_lang_dropdown.pack(side="left", padx=8)
 
-        self.tts_switch = ctk.CTkSwitch(card, text="Speak AI replies (TTS)", command=self._toggle_tts)
+        self.tts_switch = ctk.CTkSwitch(card, text="Speak AI replies (TTS)", command=self._toggle_tts, progress_color=[ACCENT, ACCENT])
         self.tts_switch.pack(fill="x", padx=16, pady=6)
 
         tmpl_row = ctk.CTkFrame(card, fg_color="transparent")
         tmpl_row.pack(fill="x", padx=16, pady=(6, 14))
-        ctk.CTkButton(tmpl_row, text="Manage Prompt Templates", width=190, command=self._manage_templates).pack(side="left")
+        ctk.CTkButton(tmpl_row, text="Manage Prompt Templates", width=190, command=self._manage_templates, **_primary_button_kwargs()).pack(side="left")
 
     def attach_chat(self, chat):
         self._chat = chat
@@ -1269,7 +1368,7 @@ class UnifiedDashboard(ctk.CTkFrame):
     ]
 
     def __init__(self, parent, **kwargs):
-        super().__init__(parent, corner_radius=CORNER_RADIUS, fg_color="transparent", **kwargs)
+        super().__init__(parent, corner_radius=RADIUS, fg_color="transparent", **kwargs)
         self._current_tab: Optional[str] = None
         self._pages: Dict[str, ctk.CTkFrame] = {}
         self._nav_buttons: Dict[str, ctk.CTkButton] = {}
@@ -1306,14 +1405,14 @@ class UnifiedDashboard(ctk.CTkFrame):
 
         title_stack = ctk.CTkFrame(self.header, fg_color="transparent", corner_radius=0)
         title_stack.pack(side="left", fill="y", pady=(8, 6))
-        ctk.CTkLabel(title_stack, text="ThinkWell", font=ctk.CTkFont(size=18, weight="bold"), anchor="w").pack(fill="x")
+        ctk.CTkLabel(title_stack, text="ThinkWell", font=ctk.CTkFont(size=20, weight="bold"), anchor="w").pack(fill="x")
         ctk.CTkLabel(
             title_stack, text="Unified workspace", font=ctk.CTkFont(size=11),
-            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED], anchor="w",
+            text_color=[TEXT_MUTED, TEXT_MUTED_DARK], anchor="w",
         ).pack(fill="x")
 
         self._status_label = ctk.CTkLabel(
-            self.header, text="", text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED], anchor="e",
+            self.header, text="", text_color=[TEXT_MUTED, TEXT_MUTED_DARK], anchor="e",
         )
         self._status_label.pack(side="right", padx=(0, 18))
 
@@ -1329,21 +1428,21 @@ class UnifiedDashboard(ctk.CTkFrame):
         body.pack(fill="both", expand=True, padx=18, pady=(8, 18))
 
         rail = ctk.CTkFrame(
-            body, width=172, corner_radius=CORNER_RADIUS,
-            fg_color=[LIGHT_SURFACE, DARK_SURFACE], border_width=1, border_color=[LIGHT_LINES, DARK_LINES],
+            body, width=172, corner_radius=RADIUS,
+            fg_color=[CARD, CARD_DARK], border_width=1, border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
         rail.pack(side="left", fill="y", padx=(0, 14))
         rail.pack_propagate(False)
 
         ctk.CTkLabel(
             rail, text="Navigation", font=ctk.CTkFont(size=12, weight="bold"), anchor="w",
-            text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+            text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
         ).pack(fill="x", padx=12, pady=(12, 6))
 
         for key, label in self.TABS:
             btn = ctk.CTkButton(
-                rail, text=label, anchor="w", height=34, fg_color="transparent",
-                text_color=[LIGHT_TEXT_MUTED, DARK_TEXT_MUTED],
+                rail, text=label, anchor="w", height=38, corner_radius=BUTTON_RADIUS, fg_color="transparent",
+                text_color=[TEXT_MUTED, TEXT_MUTED_DARK],
                 command=lambda k=key: self._show_tab(k),
             )
             btn.pack(fill="x", padx=8, pady=2)
@@ -1396,6 +1495,6 @@ class UnifiedDashboard(ctk.CTkFrame):
     def _update_nav_highlight(self):
         for key, btn in self._nav_buttons.items():
             if key == self._current_tab:
-                btn.configure(fg_color=[LIGHT_SECONDARY, DARK_SECONDARY])
+                btn.configure(fg_color=[ACCENT_SOFT, ACCENT_SOFT_DARK], text_color=[ACCENT, ACCENT_TEXT_DARK])
             else:
-                btn.configure(fg_color="transparent")
+                btn.configure(fg_color="transparent", text_color=[TEXT_MUTED, TEXT_MUTED_DARK])
