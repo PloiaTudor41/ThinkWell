@@ -7,6 +7,7 @@ import tkinter as tk
 import customtkinter as ctk
 
 from .color_utils import mix_hex
+from .theme_schemes import theme_store
 from .themes import (
     DARK_BG_BOTTOM,
     DARK_BG_TOP,
@@ -38,11 +39,38 @@ class GradientBackground(ctk.CTkFrame):
         self._canvas.place(x=0, y=0, relwidth=1, relheight=1)
         self._canvas.bind("<Configure>", self._redraw)
         self.bind("<Configure>", self._redraw)
+        self._register_scheme_listeners()
+
+    def _register_scheme_listeners(self) -> None:
+        """Repaint whenever the color scheme or appearance mode changes."""
+        try:
+            theme_store.register_listener(lambda _scheme=None: self.refresh())
+        except Exception:
+            pass
+        try:
+            from .theme_manager import register_mode_listener
+
+            register_mode_listener(lambda _mode=None: self.refresh())
+        except Exception:
+            pass
 
     def _colors(self) -> tuple[str, str]:
+        scheme_colors = self._scheme_colors()
+        if scheme_colors is not None:
+            return scheme_colors
         if str(ctk.get_appearance_mode()).lower() == "dark":
             return self._dark_top, self._dark_bottom
         return self._light_top, self._light_bottom
+
+    def _scheme_colors(self) -> tuple[str, str] | None:
+        """Gradient stops from the active color scheme, if available."""
+        try:
+            scheme = theme_store.current()
+            if str(ctk.get_appearance_mode()).lower() == "dark":
+                return scheme.grad_dark_top, scheme.grad_dark_bottom
+            return scheme.grad_light_top, scheme.grad_light_bottom
+        except Exception:
+            return None
 
     def _redraw(self, _event=None) -> None:
         width = self.winfo_width()

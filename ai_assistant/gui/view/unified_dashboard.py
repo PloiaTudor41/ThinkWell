@@ -56,6 +56,8 @@ from ai_assistant.services.telemetry_service import get_daily_stats
 
 from .chat_panel import ChatPanel
 from .template_manager_dialog import TemplateManagerDialog
+from ..color_utils import mix_hex
+from ..theme_schemes import SCHEMES, SCHEME_DEFAULT, theme_store
 from ...pomodoro.timer_panel import PomodoroPanel
 
 # Display name -> model identifier (mirrors the legacy sidebar mapping).
@@ -107,6 +109,33 @@ _SOFT_DANGER_TEXT = "#C93A3E"
 _SOFT_DANGER_TEXT_DARK = "#FF8F98"
 
 
+def _refresh_palette() -> None:
+    """Sync the module‑level accent constants with the active color scheme.
+
+    Called at import time and again whenever the user picks a new scheme;
+    every styling helper below reads the globals at call time, so a rebuild
+    of the pages automatically paints the new combination.
+    """
+    global ACCENT, ACCENT_HOVER, ACCENT_SOFT, ACCENT_SOFT_DARK, ACCENT_TEXT_DARK
+    scheme = theme_store.current()
+    ACCENT = scheme.accent
+    ACCENT_HOVER = scheme.accent_hover
+    ACCENT_SOFT = scheme.accent_soft
+    ACCENT_SOFT_DARK = scheme.accent_soft_dark
+    ACCENT_TEXT_DARK = scheme.accent_text_dark
+
+
+_refresh_palette()
+
+
+def _soft_hover() -> List[str]:
+    """Tinted hover colours derived from the active scheme's soft surfaces."""
+    return [
+        mix_hex(ACCENT, "#FFFFFF", 0.70),
+        mix_hex(ACCENT_SOFT_DARK, "#FFFFFF", 0.14),
+    ]
+
+
 def _primary_button_kwargs() -> Dict[str, Any]:
     """Styling kwargs for primary (accent blue) action buttons."""
     return {
@@ -121,7 +150,7 @@ def _soft_button_kwargs() -> Dict[str, Any]:
     """Styling kwargs for secondary buttons (soft blue tint)."""
     return {
         "fg_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
-        "hover_color": ["#D5DFFB", "#3A4770"],
+        "hover_color": _soft_hover(),
         "text_color": [ACCENT, ACCENT_TEXT_DARK],
         "corner_radius": BUTTON_RADIUS,
     }
@@ -162,7 +191,7 @@ def _option_menu_kwargs() -> Dict[str, Any]:
     return {
         "fg_color": [CARD, "#2A3147"],
         "button_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
-        "button_hover_color": ["#D5DFFB", "#3A4770"],
+        "button_hover_color": _soft_hover(),
         "text_color": [TEXT, TEXT_DARK],
         "dropdown_fg_color": [CARD, "#2A3147"],
         "dropdown_hover_color": [ACCENT_SOFT, ACCENT_SOFT_DARK],
@@ -443,22 +472,38 @@ class ChatPage(ctk.CTkFrame):
         self._voice_lang_var = voice_lang_var
         self._status = status_callback or (lambda text: None)
         self._build_toolbar()
+        self.toolbar.pack(fill="x", padx=2, pady=(0, 6))
         self.chat_panel = ChatPanel(self, fg_color="transparent", border_width=0)
         self.chat_panel.pack(fill="both", expand=True, padx=2, pady=(2, 6))
 
+    def rebuild_toolbar(self, before=None):
+        """Destroy and rebuild the toolbar with the active color scheme.
+
+        Used by the dashboard when the scheme changes – the chat panel itself
+        keeps its history, only the surrounding chrome is repainted.
+        """
+        try:
+            self.toolbar.destroy()
+        except Exception:
+            pass
+        self._build_toolbar()
+        if before is not None:
+            self.toolbar.pack(fill="x", padx=2, pady=(0, 6), before=before)
+        else:
+            self.toolbar.pack(fill="x", padx=2, pady=(0, 6))
+
     # -- toolbar ------------------------------------------------------------
     def _build_toolbar(self):
-        bar = ctk.CTkFrame(
+        self.toolbar = ctk.CTkFrame(
             self,
             corner_radius=RADIUS,
             fg_color=[CARD, CARD_DARK],
             border_width=1,
             border_color=[CARD_BORDER, CARD_BORDER_DARK],
         )
-        bar.pack(fill="x", padx=2, pady=(0, 6))
 
         # Row 1 – templates, web search, attachments, voice.
-        row1 = ctk.CTkFrame(bar, fg_color="transparent")
+        row1 = ctk.CTkFrame(self.toolbar, fg_color="transparent")
         row1.pack(fill="x", padx=8, pady=(6, 2))
         self.prompt_var = ctk.StringVar(value="None")
         self.template_sticky_switch = ctk.CTkSwitch(row1, text="Sticky", width=84, command=self._toggle_template_sticky, progress_color=[ACCENT, ACCENT])
@@ -483,7 +528,7 @@ class ChatPage(ctk.CTkFrame):
         self.voice_status_label.pack(side="left")
 
         # Row 2 – conversation search, clear, export.
-        row2 = ctk.CTkFrame(bar, fg_color="transparent")
+        row2 = ctk.CTkFrame(self.toolbar, fg_color="transparent")
         row2.pack(fill="x", padx=8, pady=(2, 6))
         self.search_entry = ctk.CTkEntry(row2, placeholder_text="Search messages", width=150, **_entry_kwargs())
         self.search_entry.pack(side="left", padx=(0, 4))
@@ -1270,6 +1315,25 @@ class SettingsPage(ctk.CTkFrame):
         self.tts_switch = ctk.CTkSwitch(card, text="Speak AI replies (TTS)", command=self._toggle_tts, progress_color=[ACCENT, ACCENT])
         self.tts_switch.pack(fill="x", padx=16, pady=6)
 
+        # Color-scheme picker: dropdown + circular swatches + live gradient preview.
+        scheme_row = ctk.CTkFrame(card, fg_color="transparent")
+        scheme_row.pack(fill="x", padx=16, pady=6)
+        ctk.CTkLabel(scheme_row, text="Color scheme:", anchor="w").pack(side="left")
+        self._scheme_var = ctk.StringVar(value=theme_store.current().label)
+        ctk.CTkOptionMenu(
+            scheme_row, values=[SCHEMES[k].label for k in SCHEMES], variable=self._scheme_var,
+            command=self._scheme_changed, width=130, **_option_menu_kwargs(),
+        ).pack(side="left", padx=8)
+        for key in SCHEMES:
+            ctk.CTkButton(
+                scheme_row, text="", width=24, height=24, corner_radius=12,
+                fg_color=SCHEMES[key].accent, hover_color=SCHEMES[key].accent_hover,
+                command=lambda k=key: self._select_scheme(k),
+            ).pack(side="left", padx=3)
+        self._scheme_preview = tk.Canvas(scheme_row, height=24, highlightthickness=0, bd=0)
+        self._scheme_preview.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self._scheme_preview.bind("<Configure>", lambda _e: self._refresh_scheme_preview())
+
         tmpl_row = ctk.CTkFrame(card, fg_color="transparent")
         tmpl_row.pack(fill="x", padx=16, pady=(6, 14))
         ctk.CTkButton(tmpl_row, text="Manage Prompt Templates", width=190, command=self._manage_templates, **_primary_button_kwargs()).pack(side="left")
@@ -1329,6 +1393,59 @@ class SettingsPage(ctk.CTkFrame):
         except Exception as exc:
             print(f"Failed to persist TTS setting: {exc}")
 
+    # -- color schemes --------------------------------------------------------
+    def _select_scheme(self, key: str):
+        """Swatch-button shortcut: sync the dropdown and apply immediately."""
+        if key not in SCHEMES:
+            return
+        self._scheme_var.set(SCHEMES[key].label)
+        self._scheme_changed(SCHEMES[key].label)
+
+    def _scheme_changed(self, _label: str):
+        """Apply the chosen color combination live across the whole app."""
+        label = self._scheme_var.get()
+        key = next((k for k, scheme in SCHEMES.items() if scheme.label == label), None)
+        if not key:
+            return
+        changed = theme_store.apply(key, notify=False)
+        if not changed:
+            return
+        # Regenerate the CustomTkinter theme so unstyled widgets (chat send
+        # button, entries, dropdowns) follow the new accent too.
+        try:
+            from ..theme_manager import apply_theme
+
+            apply_theme(ctk.get_appearance_mode())
+        except Exception as exc:
+            print(f"Failed to re-apply theme after scheme change: {exc}")
+        self._refresh_scheme_preview()
+        # Notify listeners LAST – this rebuilds the pages, including this one.
+        theme_store.notify()
+
+    def _refresh_scheme_preview(self):
+        """Paint the gradient strip that previews the active scheme."""
+        canvas = getattr(self, "_scheme_preview", None)
+        if canvas is None:
+            return
+        try:
+            width = canvas.winfo_width()
+            height = canvas.winfo_height()
+            if width < 2 or height < 2:
+                return
+            scheme = theme_store.current()
+            if str(ctk.get_appearance_mode()).lower() == "dark":
+                top, bottom = scheme.grad_dark_top, scheme.grad_dark_bottom
+            else:
+                top, bottom = scheme.grad_light_top, scheme.grad_light_bottom
+            canvas.delete("all")
+            canvas.configure(bg=top)
+            for index in range(height):
+                ratio = index / max(height - 1, 1)
+                color = mix_hex(top, bottom, ratio)
+                canvas.create_rectangle(0, index, width, index + 1, outline=color, fill=color)
+        except Exception:
+            pass
+
     def _manage_templates(self):
         try:
             if not hasattr(self, "_template_dialog") or not self._template_dialog.winfo_exists():
@@ -1374,16 +1491,18 @@ class UnifiedDashboard(ctk.CTkFrame):
         self._nav_buttons: Dict[str, ctk.CTkButton] = {}
         self._voice_lang_var = ctk.StringVar(value="en-US")
         self._build_header()
+        self._build_gradient_strip()
         self._build_body()
         # Wire the shared chat panel into the other pages.
         self._chat = self._pages["chat"].chat_panel
-        self._pages["analytics"].set_chat(self._chat)
-        self._pages["settings"].attach_chat(self._chat)
-        # Live telemetry from ChatPanel flows into the Analytics tab.
+        # Repaint gradients and rebuild pages when the scheme / mode changes.
+        theme_store.register_listener(self._on_scheme_change)
         try:
-            self._chat.register_sidebar(self._pages["analytics"])
+            from ..theme_manager import register_mode_listener
+
+            register_mode_listener(self._on_mode_change)
         except Exception as exc:
-            print(f"Failed to register telemetry receiver: {exc}")
+            print(f"Failed to register mode listener: {exc}")
         self._show_tab("chat")
 
     @property
@@ -1422,6 +1541,65 @@ class UnifiedDashboard(ctk.CTkFrame):
         except Exception:
             pass
 
+    # -- gradient accent strip ------------------------------------------------
+    def _build_gradient_strip(self):
+        """Thin gradient ribbon under the header, repainted with the scheme."""
+        self._gradient_strip = tk.Canvas(self, height=4, highlightthickness=0, bd=0)
+        self._gradient_strip.pack(fill="x", padx=22, pady=(0, 4))
+        self._gradient_strip.bind("<Configure>", lambda _e: self._refresh_gradient_strip())
+
+    def _refresh_gradient_strip(self):
+        canvas = getattr(self, "_gradient_strip", None)
+        if canvas is None:
+            return
+        try:
+            width = canvas.winfo_width()
+            height = canvas.winfo_height()
+            if width < 2 or height < 2:
+                return
+            scheme = theme_store.current()
+            if str(ctk.get_appearance_mode()).lower() == "dark":
+                top, bottom = scheme.accent, mix_hex(scheme.accent, "#000000", 0.55)
+            else:
+                top, bottom = scheme.accent, mix_hex(scheme.accent, "#FFFFFF", 0.35)
+            canvas.delete("all")
+            canvas.configure(bg=top)
+            for index in range(height):
+                ratio = index / max(height - 1, 1)
+                color = mix_hex(top, bottom, ratio)
+                canvas.create_rectangle(0, index, width, index + 1, outline=color, fill=color)
+        except Exception:
+            pass
+
+    # -- scheme / mode change handling -----------------------------------------
+    def _on_scheme_change(self, _scheme=None):
+        """Rebuild the pages so every widget picks up the new combination."""
+        _refresh_palette()
+        self._refresh_gradient_strip()
+        self._rebuild_pages()
+
+    def _on_mode_change(self, _mode=None):
+        self._refresh_gradient_strip()
+
+    def _rebuild_pages(self):
+        """Recreate the scheme‑dependent pages.
+
+        The chat panel (history included) and the running pomodoro timer
+        survive the swap – only the surrounding chrome is repainted.
+        """
+        for key in ("tasks", "reminders", "notes", "analytics", "settings"):
+            page = self._pages.pop(key, None)
+            if page is not None:
+                try:
+                    page.destroy()
+                except Exception:
+                    pass
+        chat_page = self._pages.get("chat")
+        if chat_page is not None:
+            chat_page.rebuild_toolbar(before=chat_page.chat_panel)
+        self._build_pages()
+        self._show_tab(self._current_tab or "chat")
+
     # -- body ---------------------------------------------------------------
     def _build_body(self):
         body = ctk.CTkFrame(self, fg_color="transparent")
@@ -1457,17 +1635,36 @@ class UnifiedDashboard(ctk.CTkFrame):
         self._build_pages()
 
     def _build_pages(self):
-        self._pages["chat"] = ChatPage(self._content, self._voice_lang_var, status_callback=self._set_status)
+        """Create any missing pages and (re)wire the chat‑dependent links.
+
+        Safe to call repeatedly: existing pages are kept, so a scheme change
+        only rebuilds the pages that were destroyed beforehand.
+        """
+        if "chat" not in self._pages:
+            self._pages["chat"] = ChatPage(self._content, self._voice_lang_var, status_callback=self._set_status)
         chat = self._pages["chat"].chat_panel
-        self._pages["tasks"] = TasksPage(self._content, chat=chat, status_callback=self._set_status)
-        self._pages["reminders"] = RemindersPage(self._content, status_callback=self._set_status)
-        self._pages["notes"] = NotesPage(self._content, status_callback=self._set_status)
-        self._pages["pomodoro"] = PomodoroPanel(self._content, fg_color="transparent", border_width=0)
-        self._pages["analytics"] = AnalyticsPage(self._content, status_callback=self._set_status)
-        self._pages["settings"] = SettingsPage(
-            self._content, self._voice_lang_var, status_callback=self._set_status,
-            on_templates_refresh=self._pages["chat"]._refresh_prompt_templates,
-        )
+        if "tasks" not in self._pages:
+            self._pages["tasks"] = TasksPage(self._content, chat=chat, status_callback=self._set_status)
+        if "reminders" not in self._pages:
+            self._pages["reminders"] = RemindersPage(self._content, status_callback=self._set_status)
+        if "notes" not in self._pages:
+            self._pages["notes"] = NotesPage(self._content, status_callback=self._set_status)
+        if "pomodoro" not in self._pages:
+            self._pages["pomodoro"] = PomodoroPanel(self._content, fg_color="transparent", border_width=0)
+        if "analytics" not in self._pages:
+            self._pages["analytics"] = AnalyticsPage(self._content, status_callback=self._set_status)
+        if "settings" not in self._pages:
+            self._pages["settings"] = SettingsPage(
+                self._content, self._voice_lang_var, status_callback=self._set_status,
+                on_templates_refresh=self._pages["chat"]._refresh_prompt_templates,
+            )
+        # Live telemetry from ChatPanel flows into the Analytics tab.
+        self._pages["analytics"].set_chat(chat)
+        self._pages["settings"].attach_chat(chat)
+        try:
+            chat.register_sidebar(self._pages["analytics"])
+        except Exception as exc:
+            print(f"Failed to register telemetry receiver: {exc}")
 
     def _show_tab(self, key: str):
         if key not in self._pages:

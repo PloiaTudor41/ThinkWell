@@ -48,6 +48,7 @@ _PALETTE_PATH = _GUI_DIR / "resources" / "palette.json"
 _UNIFIED_THEME_PATH = _GUI_DIR / "thinkwell_theme.json"
 _THEME_LOADED = False
 _GRADIENT_ROOT = None
+_MODE_LISTENERS: list = []
 
 
 def register_gradient_root(widget) -> None:
@@ -56,7 +57,24 @@ def register_gradient_root(widget) -> None:
     _GRADIENT_ROOT = widget
 
 
+def register_mode_listener(callback) -> None:
+    """Register a callback invoked with the mode after ``apply_theme``.
+
+    Used by widgets that repaint scheme-dependent gradients (backdrop,
+    dashboard accent strip) whenever the appearance mode changes.
+    """
+    _MODE_LISTENERS.append(callback)
+
+
 def _load_palette() -> dict:
+    # The active color scheme (user-selectable combination) wins over the
+    # optional palette.json override, which in turn wins over built-in themes.
+    try:
+        from .theme_schemes import theme_store
+
+        return theme_store.current().palette_dict()
+    except Exception:
+        pass
     if _PALETTE_PATH.is_file():
         try:
             with open(_PALETTE_PATH, encoding="utf-8") as f:
@@ -260,6 +278,11 @@ def apply_theme(mode: str) -> None:
     ctk.set_appearance_mode(mode)
     if _GRADIENT_ROOT is not None:
         apply_gradient_styles(_GRADIENT_ROOT)
+    for callback in list(_MODE_LISTENERS):
+        try:
+            callback(mode)
+        except Exception as e:
+            print(f"Appearance-mode listener failed: {e}")
     try:
         from ..services.settings_service import SettingsService
         from ..database.database import Database
